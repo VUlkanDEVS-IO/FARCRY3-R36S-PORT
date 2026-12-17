@@ -30,7 +30,7 @@ jobs:
             printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
             apt-get update
             mkdir -p /tmp/arm64-debs && cd /tmp/arm64-debs
-            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libstdc++6:arm64
+            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libgcc-8-dev:arm64 libstdc++6:arm64 libstdc++-8-dev:arm64
             for pkg in ./*.deb; do dpkg-deb -x "$pkg" /sysroot; done
             mkdir -p /sysroot/usr/lib/aarch64-linux-gnu
             ln -sf ../../../lib/aarch64-linux-gnu/libm.so.6 /sysroot/usr/lib/aarch64-linux-gnu/libm.so
@@ -39,6 +39,8 @@ jobs:
           '
           test -f "$RUNNER_TEMP/r36s-sysroot/usr/include/stdio.h"
           test -f "$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu/libc.so.6"
+          test -f "$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/libgcc_eh.a"
+          test -f "$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/libgcc.a"
       - name: Fetch Vulkan-Headers and Vulkan-Loader 1.3.290
         run: |
           git clone --depth 1 --branch v1.3.290 https://github.com/KhronosGroup/Vulkan-Headers.git "$RUNNER_TEMP/Vulkan-Headers"
@@ -53,12 +55,18 @@ jobs:
           set(CMAKE_SYSTEM_NAME Linux)
           set(CMAKE_SYSTEM_PROCESSOR aarch64)
           set(CMAKE_SYSROOT "$RUNNER_TEMP/r36s-sysroot")
-          set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
-          set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
-          set(CMAKE_C_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -D__isoc23_sscanf=sscanf -D__isoc23_fscanf=fscanf -D__isoc23_strtoul=strtoul -D__isoc23_strtoull=strtoull -D__isoc23_strtol=strtol -D__isoc23_strtoll=strtoll")
-          set(CMAKE_CXX_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -D__isoc23_sscanf=sscanf -D__isoc23_fscanf=fscanf -D__isoc23_strtoul=strtoul -D__isoc23_strtoull=strtoull -D__isoc23_strtol=strtol -D__isoc23_strtoll=strtoll")
-          set(CMAKE_EXE_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -shared-libgcc")
-          set(CMAKE_SHARED_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -shared-libgcc -L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,--no-as-needed -l:libdl.so.2 -l:libpthread.so.0")
+          set(CMAKE_C_COMPILER clang-20)
+          set(CMAKE_C_COMPILER_TARGET aarch64-linux-gnu)
+          set(CMAKE_CXX_COMPILER clang++-20)
+          set(CMAKE_CXX_COMPILER_TARGET aarch64-linux-gnu)
+          set(CMAKE_ASM_COMPILER clang-20)
+          set(CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN "$RUNNER_TEMP/r36s-sysroot/usr")
+          set(CMAKE_CXX_COMPILER_EXTERNAL_TOOLCHAIN "$RUNNER_TEMP/r36s-sysroot/usr")
+          set(CMAKE_C_FLAGS_INIT "--gcc-toolchain=$RUNNER_TEMP/r36s-sysroot/usr -B$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/ -fuse-ld=lld")
+          set(CMAKE_CXX_FLAGS_INIT "--gcc-toolchain=$RUNNER_TEMP/r36s-sysroot/usr -B$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/ -fuse-ld=lld")
+          set(CMAKE_ASM_FLAGS_INIT "--gcc-toolchain=$RUNNER_TEMP/r36s-sysroot/usr -B$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/")
+          set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld -L$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8 -L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu")
+          set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld -L$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8 -L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,--no-as-needed -l:libdl.so.2 -l:libpthread.so.0")
           set(CMAKE_FIND_ROOT_PATH "$RUNNER_TEMP/r36s-sysroot")
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
