@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define LOAD(name) do { *(void **)(&name) = dlsym(lib, #name); if (!(name)) { fprintf(stderr, "MISSING_SYMBOL %s\n", #name); return 20; } } while (0)
-#define HAS_EXT(n) has_ext(exts, ext_count, (n))
+#define HAS_EXT(n) has_ext(exts, ec, (n))
 static int has_ext(VkExtensionProperties *p, uint32_t n, const char *name) {
   for (uint32_t i=0;i<n;i++) if (!strcmp(p[i].extensionName,name)) return 1;
   return 0;
@@ -32,12 +32,13 @@ int main(void) {
   if(EnumInstanceExt && EnumInstanceExt(NULL,&iec,NULL)==VK_SUCCESS){
     ie=calloc(iec?iec:1,sizeof(*ie)); if(ie) EnumInstanceExt(NULL,&iec,ie);
   }
-  printf("Instance extensions: %u\\n",iec);
+  printf("Instance extensions: %u\n",iec);
   const char *wsi[]={"VK_KHR_surface","VK_KHR_display","VK_KHR_xcb_surface","VK_KHR_wayland_surface"};
   const char *enabled[2]; uint32_t enabledCount=0;
   for(unsigned i=0;i<4;i++) result(wsi[i],ie&&has_ext(ie,iec,wsi[i]));
   if(ie&&has_ext(ie,iec,VK_KHR_SURFACE_EXTENSION_NAME)) enabled[enabledCount++]=VK_KHR_SURFACE_EXTENSION_NAME;
-  if(ie&&has_ext(ie,iec,VK_KHR_DISPLAY_EXTENSION_NAME)) enabled[enabledCount++]=VK_KHR_DISPLAY_EXTENSION_NAME;
+  int hasDisplay=ie&&has_ext(ie,iec,VK_KHR_DISPLAY_EXTENSION_NAME);
+  if(hasDisplay) enabled[enabledCount++]=VK_KHR_DISPLAY_EXTENSION_NAME;
   VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="DARKZzz Vulkan Probe",.applicationVersion=1,.pEngineName="standalone-probe",.engineVersion=1,.apiVersion=VK_API_VERSION_1_0};
   VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app,.enabledExtensionCount=enabledCount,.ppEnabledExtensionNames=enabled};
   VkInstance instance=VK_NULL_HANDLE;
@@ -48,7 +49,7 @@ int main(void) {
     PFN_vkGetPhysicalDeviceDisplayPropertiesKHR GetDisplays=(PFN_vkGetPhysicalDeviceDisplayPropertiesKHR)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceDisplayPropertiesKHR");
     if(GetDisplays){
       uint32_t dc=0; VkResult dvr=GetDisplays(VK_NULL_HANDLE,&dc,NULL);
-      printf("Display query pre-device: %d (display count=%u)\\n",dvr,dc);
+      printf("Display query pre-device: %d (display count=%u)\n",dvr,dc);
     }
   }
   free(ie);
@@ -73,6 +74,36 @@ int main(void) {
     printf("Vendor/device: %04x:%04x  type=%u\n",p.vendorID,p.deviceID,p.deviceType);
     printf("Device API: %u.%u.%u  driver=%u\n",VK_VERSION_MAJOR(p.apiVersion),VK_VERSION_MINOR(p.apiVersion),VK_VERSION_PATCH(p.apiVersion),p.driverVersion);
     printf("Limits: maxImage2D=%u maxColorAttachments=%u\n",p.limits.maxImageDimension2D,p.limits.maxColorAttachments);
+    if(hasDisplay){
+      PFN_vkGetPhysicalDeviceDisplayPropertiesKHR GetDisplays=(PFN_vkGetPhysicalDeviceDisplayPropertiesKHR)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceDisplayPropertiesKHR");
+      PFN_vkGetDisplayModePropertiesKHR GetDisplayModes=(PFN_vkGetDisplayModePropertiesKHR)vkGetInstanceProcAddr(instance,"vkGetDisplayModePropertiesKHR");
+      PFN_vkGetPhysicalDeviceDisplayPlanePropertiesKHR GetPlanes=(PFN_vkGetPhysicalDeviceDisplayPlanePropertiesKHR)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceDisplayPlanePropertiesKHR");
+      if(GetDisplays){
+        uint32_t dc=0; VkResult dvr=GetDisplays(gpus[d],&dc,NULL);
+        printf("VK_KHR_display query: %d, displays=%u\n",dvr,dc);
+        if(dvr==VK_SUCCESS&&dc){
+          VkDisplayPropertiesKHR *dp=calloc(dc,sizeof(*dp));
+          if(dp&&GetDisplays(gpus[d],&dc,dp)==VK_SUCCESS) for(uint32_t k=0;k<dc;k++){
+            printf("Display[%u]: %s current=%ux%u\n",k,dp[k].displayName?dp[k].displayName:"(unnamed)",dp[k].physicalResolution.width,dp[k].physicalResolution.height);
+            if(GetDisplayModes){
+              uint32_t mc=0; VkResult mvr=GetDisplayModes(gpus[d],dp[k].display,&mc,NULL);
+              printf("  display modes query=%d count=%u\n",mvr,mc);
+              if(mvr==VK_SUCCESS&&mc){
+                VkDisplayModePropertiesKHR *mp=calloc(mc,sizeof(*mp));
+                if(mp&&GetDisplayModes(gpus[d],dp[k].display,&mc,mp)==VK_SUCCESS)
+                  for(uint32_t z=0;z<mc;z++) printf("  mode[%u]=%ux%u @%u mHz\n",z,mp[z].parameters.visibleRegion.width,mp[z].parameters.visibleRegion.height,mp[z].parameters.refreshRate);
+                free(mp);
+              }
+            }
+          }
+          free(dp);
+        }
+      } else printf("VK_KHR_display entrypoint: unavailable\n");
+      if(GetPlanes){
+        uint32_t pc=0; VkResult pvr=GetPlanes(gpus[d],&pc,NULL);
+        printf("Display planes query=%d count=%u\n",pvr,pc);
+      }
+    } else printf("VK_KHR_display not enabled; DRM/KMS WSI not available through this ICD\n");
     printf("Core feature flags (Xenos-relevant):\n");
     result("geometryShader",f.geometryShader);
     result("tessellationShader",f.tessellationShader);
@@ -127,7 +158,7 @@ int main(void) {
     } else overall=1;
     free(q); free(exts);
   }
-  free(gpus); DestroyInstance(instance,NULL); dlclose(lib);
+  free(gpus); free(ie); DestroyInstance(instance,NULL); dlclose(lib);
   printf("\nPROBE_RESULT=%s\n",overall?"PARTIAL_FAIL":"PASS_CORE_VULKAN");
   return overall?30:0;
 }
