@@ -54,7 +54,7 @@ jobs:
           set(CMAKE_C_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot")
           set(CMAKE_CXX_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot")
           set(CMAKE_EXE_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -static-libgcc")
-          set(CMAKE_SHARED_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -static-libgcc")
+          set(CMAKE_SHARED_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -static-libgcc -Wl,--no-as-needed -ldl -lpthread")
           set(CMAKE_FIND_ROOT_PATH "$RUNNER_TEMP/r36s-sysroot")
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
@@ -88,6 +88,7 @@ jobs:
           test -n "$LIB"
           readelf -h "$LIB" | grep -E 'Class:|Machine:'
           readelf -d "$LIB"
+          nm -D --undefined-only "$LIB" | grep -E 'dlopen|dlsym|dlclose|pthread|malloc|free|memcpy|open|read|write|clock_gettime' || true
           MAX_GLIBC=$(readelf --version-info "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1 || true)
           if [ -n "$MAX_GLIBC" ]; then
             echo "Private loader GLIBC ceiling: $MAX_GLIBC"
