@@ -62,7 +62,7 @@ int main(void) {
   if (vr!=VK_SUCCESS||!count) { DestroyInstance(instance,NULL); return 15; }
   VkPhysicalDevice *gpus=calloc(count,sizeof(*gpus)); if(!gpus)return 16;
   vr=EnumPhysical(instance,&count,gpus); if(vr!=VK_SUCCESS)return 17;
-  int overall=0;
+  int overall=0; int xenosCoreCompatible=0;
   for(uint32_t d=0;d<count;d++){
     VkPhysicalDeviceProperties p={0}; GetProps(gpus[d],&p);
     VkPhysicalDeviceFeatures f={0}; GetFeatures(gpus[d],&f);
@@ -190,6 +190,12 @@ int main(void) {
       if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_COMPUTE_BIT))compute=1;
     }
     result("graphics queue",graphics); result("compute queue",compute);
+    int xenosGpu=(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3 &&
+                  f.vertexPipelineStoresAndAtomics && f.fragmentStoresAndAtomics &&
+                  f.fillModeNonSolid && graphics && compute);
+    if(xenosGpu) xenosCoreCompatible=1;
+    if(!graphics || !compute || !f.vertexPipelineStoresAndAtomics ||
+       !f.fragmentStoresAndAtomics || !f.fillModeNonSolid) overall=1;
     if(graphics){
       uint32_t family=0; while(family<qc&&!(q[family].queueCount&&(q[family].queueFlags&VK_QUEUE_GRAPHICS_BIT)))family++;
       float priority=1.0f; VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
