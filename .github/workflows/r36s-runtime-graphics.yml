@@ -12,30 +12,30 @@ permissions:
 jobs:
   build-arm64-glibc-227:
     runs-on: ubuntu-latest
-    container:
-      image: ubuntu:18.04
     steps:
       - uses: actions/checkout@v4
-      - name: Use archived Bionic package repositories
+
+      - name: Build inside legacy Bionic container (checkout stays on modern runner)
         run: |
-          sed -i 's|http://archive.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g' /etc/apt/sources.list
-          printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99no-check-valid
-          apt-get update
-          apt-get install -y --no-install-recommends g++-aarch64-linux-gnu binutils-aarch64-linux-gnu
-      - name: Compile ARM64 SDL3 runtime probe
-        run: |
-          aarch64-linux-gnu-g++ -std=c++17 -O2 -pipe -Wall -Wextra platform/r36s/sdl3_gl_probe.cpp -o r36s_sdl3_gl_probe -ldl
-          file r36s_sdl3_gl_probe
-          aarch64-linux-gnu-readelf -h r36s_sdl3_gl_probe | grep -E 'Class:|Machine:'
-      - name: Enforce GLIBC compatibility with ArkOS 2.30
-        run: |
-          set -eu
-          REQUIRED="$(aarch64-linux-gnu-readelf --version-info r36s_sdl3_gl_probe | grep -oE 'GLIBC_[0-9]+(\\.[0-9]+)+' | sort -Vu | tail -n1 | sed 's/GLIBC_//')"
-          echo "Maximum required GLIBC: ${REQUIRED:-none}"
-          if [ -n "$REQUIRED" ] && dpkg --compare-versions "$REQUIRED" gt 2.30; then
-            echo "Binary requires GLIBC $REQUIRED, target is 2.30"; exit 1
-          fi
-          echo "GLIBC compatibility check passed (target <= 2.30)"
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -w /work \
+            ubuntu:18.04 bash -euxo pipefail -c '
+              sed -i "s|http://archive.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g" /etc/apt/sources.list
+              printf "Acquire::Check-Valid-Until \"false\";\\n" > /etc/apt/apt.conf.d/99no-check-valid
+              apt-get update
+              apt-get install -y --no-install-recommends g++-aarch64-linux-gnu binutils-aarch64-linux-gnu file
+              aarch64-linux-gnu-g++ -std=c++17 -O2 -pipe -Wall -Wextra platform/r36s/sdl3_gl_probe.cpp -o r36s_sdl3_gl_probe -ldl
+              file r36s_sdl3_gl_probe
+              aarch64-linux-gnu-readelf -h r36s_sdl3_gl_probe | grep -E "Class:|Machine:"
+              REQUIRED="$(aarch64-linux-gnu-readelf --version-info r36s_sdl3_gl_probe | grep -oE "GLIBC_[0-9]+(\\.[0-9]+)+" | sort -Vu | tail -n1 | sed "s/GLIBC_//" || true)"
+              echo "Maximum required GLIBC: ${REQUIRED:-none}"
+              if [ -n "$REQUIRED" ] && dpkg --compare-versions "$REQUIRED" gt 2.30; then
+                echo "Binary requires GLIBC $REQUIRED, target is 2.30"; exit 1
+              fi
+              echo "GLIBC compatibility check passed (target <= 2.30)"
+            '
+
       - uses: actions/upload-artifact@v4
         with:
           name: r36s-runtime-graphics-probe-arm64
