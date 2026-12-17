@@ -12,6 +12,29 @@ CONFIG="$FC3_DIR/config/r36s.ini"
 LOG_DIR="/tmp/farcry3"
 LOG_FILE="$LOG_DIR/launcher.log"
 
+
+print_darkzzz_banner() {
+    printf '\033[1;36m'
+    cat <<'DARKZZZ'
+             .-=========-.
+          .-'  .-'''-.    '-.
+        .'    / .-. .-.\     '.
+       /     |  (o|o)  |      \
+      |      |   /\   |       |
+      |      |  '──'  |       |
+       \      '.____.'       /
+        '.                 .'
+          '-.___________.-'
+               |||||
+          _____|||||_____
+             DARKZzz
+               PORTS
+DARKZZZ
+    printf '\033[0m'
+}
+
+print_darkzzz_banner
+
 mkdir -p "$LOG_DIR"
 : > "$LOG_FILE"
 
