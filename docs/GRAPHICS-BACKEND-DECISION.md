@@ -103,3 +103,41 @@ D3D12 é Windows-only no SDK e não deve ser alvo de build no ArkOS. Wine/vkd3d 
 ## Estado
 
 Esta auditoria é uma decisão de arquitetura/documentação, não uma implementação do backend e não uma build jogável. O próximo artefato de engenharia deve ser um probe Vulkan mínimo para o R36S e uma avaliação de build do PanVK kbase com GLIBC 2.30. Nenhum backend deve ser declarado funcional antes dos gates acima.
+
+
+## Update 2026-12-17 — SDL3 KMSDRM Vulkan WSI
+
+### New positive finding: SDL3 already implements KMSDRM Vulkan surfaces
+
+SDL3's KMSDRM backend has a Vulkan path in `src/video/kmsdrm/SDL_kmsdrmvulkan.c`. It requires `VK_KHR_surface` and `VK_KHR_display`, enumerates the connected display and modes, selects a mode matching the SDL window dimensions, and calls `vkCreateDisplayPlaneSurfaceKHR`. Therefore, we do not need to invent the SDL/KMSDRM Vulkan integration from scratch. The intended path is SDL3 Vulkan + KMSDRM, with a 640x480 SDL window, if the ICD exposes working display WSI.
+
+### Important limitation discovered in PanVK kbase
+
+The current `JimVulkan/mali-panvk` source initializes PanVK WSI using:
+
+```c
+wsi_device_init(..., -1, ...)
+```
+
+and the generic `wsi_display_init_wsi` treats a negative DRM display fd as no display. That means the existence of `VK_KHR_display` in generic Mesa code does not prove the kbase ICD will enumerate a display for SDL KMSDRM. The current PanVK GLIBC README only documents X11/Wayland presentation, not direct KMSDRM.
+
+The R36S exposes a separate display-controller DRM node `/dev/dri/card0` while the Mali GPU itself is accessed through `/dev/mali0`. A possible targeted PanVK WSI patch is to open a configurable display node (default candidate `/dev/dri/card0`), acquire DRM master where possible, and pass that fd to `wsi_device_init`. This must be treated as experimental: it may conflict with SDL's own DRM master handling, and the display controller's format/modifier/plane capabilities must be checked. Do not merge or install this patch until the WSI probe proves the device behavior.
+
+### Probe additions
+
+- `tools/vulkan-probe/vulkan_probe.c` reports Vulkan 1.2/1.3 features and Xenos-specific feature/extension flags.
+- `tools/vulkan-probe/sdl_kmsdrm_vulkan_probe.c` uses the installed SDL3 dynamically, requests a 640x480 Vulkan window, and checks surface creation, present-queue support, capabilities, formats and modes. It does not yet submit/present a swapchain image.
+- The build workflow produces both ARM64 executables against Debian Buster (GLIBC 2.28), with an enforced symbol ceiling no newer than GLIBC 2.28.
+
+### Next validation sequence
+
+1. Finish the CI build and obtain both probe binaries.
+2. Run the non-display Vulkan probe on the R36S first. It must enumerate Mali-G31 and create a logical device before any WSI attempt.
+3. Inspect the kernel kbase UAPI version/driver metadata using read-only sysfs queries; do not issue speculative allocation or context-creation ioctls.
+4. Run the SDL3 KMSDRM surface probe only while EmulationStation is stopped, with an automatic restart even on failure.
+5. If the current PanVK reports no display/surface, prototype the isolated `/dev/dri/card0` WSI-fd patch in a separate branch. Do not replace the stock Vulkan loader or Mali libraries.
+6. Only after surface and queue support pass, add swapchain creation and a single 640x480 test frame.
+
+### Current status
+
+The first standalone Vulkan probe build completed successfully with a maximum GLIBC symbol requirement of `GLIBC_2.17`. This proves the probe's ABI is suitable for the ArkOS GLIBC 2.30 baseline; it does not prove a Vulkan ICD works. The updated build including the SDL3 KMSDRM probe is still being validated by Actions. No Vulkan driver has yet been loaded successfully on the R36S, and no Vulkan frame has been presented.
