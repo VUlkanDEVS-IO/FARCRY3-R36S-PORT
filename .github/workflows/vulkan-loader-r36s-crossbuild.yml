@@ -55,10 +55,10 @@ jobs:
           set(CMAKE_SYSROOT "$RUNNER_TEMP/r36s-sysroot")
           set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
           set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
-          set(CMAKE_C_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot")
-          set(CMAKE_CXX_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot")
-          set(CMAKE_EXE_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -static-libgcc")
-          set(CMAKE_SHARED_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -static-libgcc -L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,--no-as-needed -l:libdl.so.2 -l:libpthread.so.0")
+          set(CMAKE_C_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -D__isoc23_sscanf=sscanf -D__isoc23_fscanf=fscanf -D__isoc23_strtoul=strtoul -D__isoc23_strtoull=strtoull -D__isoc23_strtol=strtol -D__isoc23_strtoll=strtoll")
+          set(CMAKE_CXX_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -D__isoc23_sscanf=sscanf -D__isoc23_fscanf=fscanf -D__isoc23_strtoul=strtoul -D__isoc23_strtoull=strtoull -D__isoc23_strtol=strtol -D__isoc23_strtoll=strtoll")
+          set(CMAKE_EXE_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -shared-libgcc")
+          set(CMAKE_SHARED_LINKER_FLAGS_INIT "--sysroot=$RUNNER_TEMP/r36s-sysroot -shared-libgcc -L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu -Wl,--no-as-needed -l:libdl.so.2 -l:libpthread.so.0")
           set(CMAKE_FIND_ROOT_PATH "$RUNNER_TEMP/r36s-sysroot")
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
@@ -92,7 +92,11 @@ jobs:
           test -n "$LIB"
           readelf -h "$LIB" | grep -E 'Class:|Machine:'
           readelf -d "$LIB"
-          nm -D --undefined-only "$LIB" | grep -E 'dlopen|dlsym|dlclose|pthread|malloc|free|memcpy|open|read|write|clock_gettime' || true
+          nm -D --undefined-only "$LIB" | tee "$RUNNER_TEMP/loader-undefined-symbols.txt"
+          if grep -E '__isoc23_|_dl_find_object' "$RUNNER_TEMP/loader-undefined-symbols.txt"; then
+            echo "ERROR: loader imports symbols unavailable on GLIBC 2.30"
+            exit 1
+          fi
           MAX_GLIBC=$(readelf --version-info "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1 || true)
           if [ -n "$MAX_GLIBC" ]; then
             echo "Private loader GLIBC ceiling: $MAX_GLIBC"
