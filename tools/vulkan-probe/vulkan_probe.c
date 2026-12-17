@@ -144,7 +144,7 @@ int main(void) {
       VkPhysicalDeviceFeatures2 f2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=chain};
       GetFeatures2(gpus[d],&f2);
       if(p.apiVersion>=VK_API_VERSION_1_2 && appApi>=VK_API_VERSION_1_2){
-        printf("Vulkan 1.2 feature flags:\\n");
+        printf("Vulkan 1.2 feature flags:\n");
         result("bufferDeviceAddress",f12.bufferDeviceAddress);
         result("runtimeDescriptorArray",f12.runtimeDescriptorArray);
         result("descriptorBindingPartiallyBound",f12.descriptorBindingPartiallyBound);
@@ -154,7 +154,7 @@ int main(void) {
         result("uniformBufferStandardLayout",f12.uniformBufferStandardLayout);
       }
       if(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3){
-        printf("Vulkan 1.3 feature flags:\\n");
+        printf("Vulkan 1.3 feature flags:\n");
         result("dynamicRendering",f13.dynamicRendering);
         result("synchronization2",f13.synchronization2);
         result("maintenance4",f13.maintenance4);
@@ -178,14 +178,14 @@ int main(void) {
         result("extendedDynamicState3ColorBlendEquation",dyn3.extendedDynamicState3ColorBlendEquation);
         result("extendedDynamicState3ColorWriteMask",dyn3.extendedDynamicState3ColorWriteMask);
       }
-    } else printf("Vulkan features2 query unavailable or API < 1.1\\n");
+    } else printf("Vulkan features2 query unavailable or API < 1.1\n");
     if(p.apiVersion>=VK_API_VERSION_1_3 && appApi<VK_API_VERSION_1_3)
       puts("WARNING: ICD advertises Vulkan 1.3 but loader cannot request 1.3; private newer loader required for Xenos.");
     uint32_t qc=0; GetQueues(gpus[d],&qc,NULL);
     VkQueueFamilyProperties *q=calloc(qc?qc:1,sizeof(*q)); if(q)GetQueues(gpus[d],&qc,q);
     int graphics=0,compute=0,combined=0; uint32_t family=UINT32_MAX;
     for(uint32_t j=0;j<qc;j++){
-      printf("Queue[%u]: flags=0x%x count=%u\\n",j,q[j].queueFlags,q[j].queueCount);
+      printf("Queue[%u]: flags=0x%x count=%u\n",j,q[j].queueFlags,q[j].queueCount);
       if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_GRAPHICS_BIT))graphics=1;
       if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_COMPUTE_BIT))compute=1;
       if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_GRAPHICS_BIT)&&(q[j].queueFlags&VK_QUEUE_COMPUTE_BIT)){
@@ -204,7 +204,7 @@ int main(void) {
       VkPhysicalDeviceFeatures enabledCore={.vertexPipelineStoresAndAtomics=VK_TRUE,.fragmentStoresAndAtomics=VK_TRUE,.fillModeNonSolid=VK_TRUE};
       VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi,.pEnabledFeatures=&enabledCore};
       VkDevice dev=VK_NULL_HANDLE; VkResult dr=CreateDevice(gpus[d],&di,NULL,&dev);
-      printf("vkCreateDevice (Xenos required core features enabled): %d\\n",dr);
+      printf("vkCreateDevice (Xenos required core features enabled): %d\n",dr);
       if(dr==VK_SUCCESS){
         PFN_vkGetDeviceProcAddr GetDeviceProcAddr=(PFN_vkGetDeviceProcAddr)vkGetInstanceProcAddr(instance,"vkGetDeviceProcAddr");
         PFN_vkDestroyDevice DestroyDevice=GetDeviceProcAddr?(PFN_vkDestroyDevice)GetDeviceProcAddr(dev,"vkDestroyDevice"):NULL;
