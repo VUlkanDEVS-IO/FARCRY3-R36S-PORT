@@ -96,9 +96,12 @@ int main(void) {
       VkDevice dev=VK_NULL_HANDLE; VkResult dr=CreateDevice(gpus[d],&di,NULL,&dev);
       printf("vkCreateDevice (zero optional features): %d\n",dr);
       if(dr==VK_SUCCESS){
-        PFN_vkGetDeviceQueue GetQueue=(PFN_vkGetDeviceQueue)vkGetInstanceProcAddr(instance,"vkGetDeviceProcAddr") ? NULL : NULL;
-        (void)GetQueue;
-        PFN_vkDestroyDevice DestroyDevice=(PFN_vkDestroyDevice)vkGetInstanceProcAddr(instance,"vkDestroyDevice");
+        PFN_vkGetDeviceProcAddr GetDeviceProcAddr=(PFN_vkGetDeviceProcAddr)vkGetInstanceProcAddr(instance,"vkGetDeviceProcAddr");
+        PFN_vkDestroyDevice DestroyDevice=GetDeviceProcAddr?(PFN_vkDestroyDevice)GetDeviceProcAddr(dev,"vkDestroyDevice"):NULL;
+        PFN_vkGetDeviceQueue GetDeviceQueue=GetDeviceProcAddr?(PFN_vkGetDeviceQueue)GetDeviceProcAddr(dev,"vkGetDeviceQueue"):NULL;
+        VkQueue queue=VK_NULL_HANDLE;
+        if(GetDeviceQueue)GetDeviceQueue(dev,family,0,&queue);
+        result("graphics queue retrieval",queue!=VK_NULL_HANDLE);
         if(DestroyDevice)DestroyDevice(dev,NULL);
         result("device creation",1);
       } else { result("device creation",0); overall=1; }
