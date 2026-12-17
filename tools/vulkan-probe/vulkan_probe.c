@@ -27,12 +27,31 @@ int main(void) {
   printf("Loader API: %u.%u.%u\n",VK_VERSION_MAJOR(loaderVersion),VK_VERSION_MINOR(loaderVersion),VK_VERSION_PATCH(loaderVersion));
   PFN_vkCreateInstance vkCreateInstance=(PFN_vkCreateInstance)vkGetInstanceProcAddr(VK_NULL_HANDLE,"vkCreateInstance");
   if (!vkCreateInstance) return 12;
+  PFN_vkEnumerateInstanceExtensionProperties EnumInstanceExt=(PFN_vkEnumerateInstanceExtensionProperties)vkGetInstanceProcAddr(VK_NULL_HANDLE,"vkEnumerateInstanceExtensionProperties");
+  uint32_t iec=0; VkExtensionProperties *ie=NULL;
+  if(EnumInstanceExt && EnumInstanceExt(NULL,&iec,NULL)==VK_SUCCESS){
+    ie=calloc(iec?iec:1,sizeof(*ie)); if(ie) EnumInstanceExt(NULL,&iec,ie);
+  }
+  printf("Instance extensions: %u\\n",iec);
+  const char *wsi[]={"VK_KHR_surface","VK_KHR_display","VK_KHR_xcb_surface","VK_KHR_wayland_surface"};
+  const char *enabled[2]; uint32_t enabledCount=0;
+  for(unsigned i=0;i<4;i++) result(wsi[i],ie&&has_ext(ie,iec,wsi[i]));
+  if(ie&&has_ext(ie,iec,VK_KHR_SURFACE_EXTENSION_NAME)) enabled[enabledCount++]=VK_KHR_SURFACE_EXTENSION_NAME;
+  if(ie&&has_ext(ie,iec,VK_KHR_DISPLAY_EXTENSION_NAME)) enabled[enabledCount++]=VK_KHR_DISPLAY_EXTENSION_NAME;
   VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="DARKZzz Vulkan Probe",.applicationVersion=1,.pEngineName="standalone-probe",.engineVersion=1,.apiVersion=VK_API_VERSION_1_0};
-  VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app};
+  VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app,.enabledExtensionCount=enabledCount,.ppEnabledExtensionNames=enabled};
   VkInstance instance=VK_NULL_HANDLE;
   VkResult vr=vkCreateInstance(&ci,NULL,&instance);
   printf("vkCreateInstance: %d\n",vr);
   if (vr!=VK_SUCCESS) return 13;
+  if(ie&&has_ext(ie,iec,VK_KHR_DISPLAY_EXTENSION_NAME)){
+    PFN_vkGetPhysicalDeviceDisplayPropertiesKHR GetDisplays=(PFN_vkGetPhysicalDeviceDisplayPropertiesKHR)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceDisplayPropertiesKHR");
+    if(GetDisplays){
+      uint32_t dc=0; VkResult dvr=GetDisplays(VK_NULL_HANDLE,&dc,NULL);
+      printf("Display query pre-device: %d (display count=%u)\\n",dvr,dc);
+    }
+  }
+  free(ie);
   PFN_vkDestroyInstance DestroyInstance=(PFN_vkDestroyInstance)vkGetInstanceProcAddr(instance,"vkDestroyInstance");
   PFN_vkEnumeratePhysicalDevices EnumPhysical=(PFN_vkEnumeratePhysicalDevices)vkGetInstanceProcAddr(instance,"vkEnumeratePhysicalDevices");
   PFN_vkGetPhysicalDeviceProperties GetProps=(PFN_vkGetPhysicalDeviceProperties)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceProperties");
