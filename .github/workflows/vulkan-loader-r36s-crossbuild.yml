@@ -18,7 +18,7 @@ jobs:
           chmod +x /tmp/llvm.sh
           sudo /tmp/llvm.sh 20
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build pkg-config python3-venv clang-20 lld-20 gcc-aarch64-linux-gnu
+          sudo apt-get install -y cmake ninja-build pkg-config python3-venv clang-20 lld-20 gcc-aarch64-linux-gnu zip
       - name: Prepare Debian Buster ARM64 GLIBC 2.28 sysroot
         shell: bash
         run: |
