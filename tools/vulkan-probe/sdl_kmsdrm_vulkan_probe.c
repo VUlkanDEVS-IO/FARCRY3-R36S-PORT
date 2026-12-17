@@ -16,7 +16,6 @@ typedef bool (*PFN_SDL_Vulkan_LoadLibrary)(const char *);
 typedef void (*PFN_SDL_Vulkan_UnloadLibrary)(void);
 typedef const char * const *(*PFN_SDL_Vulkan_GetInstanceExtensions)(uint32_t *);
 typedef bool (*PFN_SDL_Vulkan_CreateSurface)(SDL_Window *, VkInstance, const VkAllocationCallbacks *, VkSurfaceKHR *);
-typedef void (*PFN_SDL_Vulkan_DestroySurface)(VkInstance, VkSurfaceKHR);
 typedef const char *(*PFN_SDL_GetError)(void);
 
 #define SDL_INIT_VIDEO 0x00000020u
@@ -39,11 +38,11 @@ int main(void){
  PFN_SDL_CreateWindow SDL_CreateWindow=NULL; PFN_SDL_DestroyWindow SDL_DestroyWindow=NULL;
  PFN_SDL_Vulkan_LoadLibrary SDL_Vulkan_LoadLibrary=NULL; PFN_SDL_Vulkan_UnloadLibrary SDL_Vulkan_UnloadLibrary=NULL;
  PFN_SDL_Vulkan_GetInstanceExtensions SDL_Vulkan_GetInstanceExtensions=NULL;
- PFN_SDL_Vulkan_CreateSurface SDL_Vulkan_CreateSurface=NULL; PFN_SDL_Vulkan_DestroySurface SDL_Vulkan_DestroySurface=NULL;
+ PFN_SDL_Vulkan_CreateSurface SDL_Vulkan_CreateSurface=NULL;
  PFN_SDL_GetError SDL_GetError=NULL;
  SDL_SYM(SDL_Init); SDL_SYM(SDL_Quit); SDL_SYM(SDL_CreateWindow); SDL_SYM(SDL_DestroyWindow);
  SDL_SYM(SDL_Vulkan_LoadLibrary); SDL_SYM(SDL_Vulkan_UnloadLibrary); SDL_SYM(SDL_Vulkan_GetInstanceExtensions);
- SDL_SYM(SDL_Vulkan_CreateSurface); SDL_SYM(SDL_Vulkan_DestroySurface); SDL_SYM(SDL_GetError);
+ SDL_SYM(SDL_Vulkan_CreateSurface); SDL_SYM(SDL_GetError);
  if(!SDL_Init(SDL_INIT_VIDEO)){fprintf(stderr,"FAIL SDL_Init: %s\n",SDL_GetError());return 2;}
  if(!SDL_Vulkan_LoadLibrary(NULL)){fprintf(stderr,"FAIL SDL_Vulkan_LoadLibrary: %s\n",SDL_GetError());SDL_Quit();return 3;}
  SDL_Window *window=SDL_CreateWindow("DARKZzz Vulkan WSI 640x480",640,480,SDL_WINDOW_VULKAN);
@@ -97,7 +96,7 @@ int main(void){
        printf("Surface capabilities: %d current=%ux%u min=%ux%u max=%ux%u images=%u..%u usage=0x%x\n",cr,caps.currentExtent.width,caps.currentExtent.height,caps.minImageExtent.width,caps.minImageExtent.height,caps.maxImageExtent.width,caps.maxImageExtent.height,caps.minImageCount,caps.maxImageCount,caps.supportedUsageFlags);
        uint32_t fc=0;VkResult fr=SurfaceFormats(gpus[g],surface,&fc,NULL);printf("Surface formats: %d count=%u\n",fr,fc);
        uint32_t pc=0;VkResult pr=PresentModes(gpus[g],surface,&pc,NULL);printf("Present modes: %d count=%u\n",pr,pc);
-       say("640x480 allowed by extent",caps.currentExtent.width==640&&caps.currentExtent.height==480 || (caps.currentExtent.width==UINT32_MAX&&640>=caps.minImageExtent.width&&640<=caps.maxImageExtent.width&&480>=caps.minImageExtent.height&&480<=caps.maxImageExtent.height));
+       say("640x480 allowed by extent",(caps.currentExtent.width==640&&caps.currentExtent.height==480) || (caps.currentExtent.width==UINT32_MAX&&640>=caps.minImageExtent.width&&640<=caps.maxImageExtent.width&&480>=caps.minImageExtent.height&&480<=caps.maxImageExtent.height));
        passed=1;break;
      }
    }
