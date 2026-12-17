@@ -16,11 +16,11 @@ jobs:
           set -euxo pipefail
           wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
           chmod +x /tmp/llvm.sh
-          sudo /tmp/llvm.sh 21
+          sudo /tmp/llvm.sh 20
           sudo apt-get update
           sudo apt-get install -y meson ninja-build glslang-tools pkg-config python3-mako python3-packaging python3-yaml \
-            llvm-21-dev libclang-21-dev clang-21 libclc-21-dev libllvmspirvlib-21-dev lld-21
-          sudo ln -sf /usr/bin/llvm-config-21 /usr/local/bin/llvm-config
+            llvm-20-dev libclang-20-dev clang-20 libclc-20-dev libllvmspirvlib-20-dev lld-20
+          sudo ln -sf /usr/bin/llvm-config-20 /usr/local/bin/llvm-config
       - name: Prepare Debian Buster ARM64 GLIBC 2.28 sysroot
         shell: bash
         run: |
@@ -50,12 +50,12 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/aarch64-buster.ini" <<EOF
           [binaries]
-          c = ['clang-21', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
-          cpp = ['clang++-21', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
-          c_ld = 'ld.lld-21'
+          c = ['clang-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
+          cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
+          c_ld = 'ld.lld-20'
           cpp_ld = 'ld.lld-21'
-          ar = 'llvm-ar-21'
-          strip = 'llvm-strip-21'
+          ar = 'llvm-ar-20'
+          strip = 'llvm-strip-20'
           pkg-config = 'pkg-config'
 
           [properties]
