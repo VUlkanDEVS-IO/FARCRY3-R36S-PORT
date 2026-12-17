@@ -155,3 +155,20 @@ The current PanVK `src/panfrost/lib/kmod/kbase_kmod.c` does not infer compatibil
 The R36S is running kernel `4.4.189` and exposes a Mali-G31 Job Manager-era driver, but the actual kbase UAPI version has not yet been confirmed. A successful `gpuinfo` sysfs read only identifies the GPU; it does not prove the version-check ioctl or memory-management UAPI is compatible.
 
 The first hardware run must therefore be limited to the standalone Vulkan probe and the ICD's normal device enumeration/device creation. Do not manually issue speculative kbase allocation ioctls. If PanVK fails at `VERSION_CHECK`, `GET_GPUPROPS`, or context initialization, preserve the exact errno/log and stop; do not keep retrying different guessed UAPI versions on the live kernel.
+
+
+## R36S baseline Vulkan probe result
+
+The first ARM64 probe was transferred to `/tmp/darkzzz-vulkan-probes` and executed without stopping EmulationStation.
+
+Observed:
+- `getconf GNU_LIBC_VERSION`: glibc 2.30.
+- Kernel: 4.4.189.
+- Loader-reported API: 1.1.0.
+- Instance extensions reported: 2; none of `VK_KHR_surface`, `VK_KHR_display`, XCB, Wayland or properties2 were available.
+- `vkCreateInstance`: `-9` (`VK_ERROR_INCOMPATIBLE_DRIVER`).
+- EmulationStation remained running.
+
+Interpretation: the stock Vulkan loader has no usable ICD configured/available in this ArkOS image. This result does not show that the Mali GPU is incapable of Vulkan; it shows the current loader cannot create an instance without a compatible ICD. It also confirms a Vulkan 1.3 private loader is likely required because the stock loader reports only Vulkan API 1.1.0, below the Xenos SDK's 1.3 requirement.
+
+The two probe binaries were transferred and executed from `/tmp`; no system files or EmulationStation processes were changed. Next: finish the PanVK ARM64 GLIBC build, bundle a private Vulkan 1.3 loader built against the same old sysroot, and then repeat the probe with `VK_ICD_FILENAMES` pointing at the private ICD manifest.
