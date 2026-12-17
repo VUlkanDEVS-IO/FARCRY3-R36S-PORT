@@ -189,3 +189,14 @@ The first private Vulkan loader cross-build produced a valid AArch64 `libvulkan.
 ### PanVK upstream release pin and GLIBC compatibility
 
 The upstream PanVK r11 release (v1.7.0, 2026-12-16) includes a Linux/GLIBC ARM64 package and lists Mali-G31 in its Bifrost support table, but its published Linux build guidance uses a Debian 11 GLIBC 2.31 root filesystem. The R36S has GLIBC 2.30, so the prebuilt release is not assumed compatible. The CI source build is pinned to release commit `f43437501d8cd8c0733327adaf87d818d86ce64b` and cross-built against an older GLIBC 2.28 sysroot; any binary is accepted only if its actual ELF GLIBC symbol ceiling is <= 2.28.
+
+
+### Private loader build passed
+
+CI run `50132768601` built the AArch64 Vulkan Loader v1.3.290 successfully. ELF verification confirms:
+- ELF64 AArch64.
+- SONAME `libvulkan.so.1`.
+- `DT_NEEDED`: `libdl.so.2`, `libpthread.so.0`, `libm.so.6`, `libc.so.6`, `ld-linux-aarch64.so.1`.
+- Highest imported GLIBC symbol version: `GLIBC_2.17`.
+
+This loader is ABI-compatible with the R36S GLIBC 2.30 and is packaged as a temporary runtime component. The next hardware test verifies that it reports Vulkan 1.3 on the device; no ICD is bundled in this loader-only artifact.
