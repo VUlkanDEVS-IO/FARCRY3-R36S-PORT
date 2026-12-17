@@ -1,0 +1,87 @@
+diff --git a/src/panfrost/vulkan/panvk_physical_device.h b/src/panfrost/vulkan/panvk_physical_device.h
+index 0000000..0000001 100644
+--- a/src/panfrost/vulkan/panvk_physical_device.h
++++ b/src/panfrost/vulkan/panvk_physical_device.h
+@@ -83,6 +83,7 @@ struct panvk_physical_device {
+    const struct vk_sync_type *sync_types[3];
+ 
+    struct wsi_device wsi_device;
++   int kms_display_fd;
+ 
+    uint64_t compute_core_mask;
+    uint64_t fragment_core_mask;
+diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
+index 0000000..0000001 100644
+--- a/src/panfrost/vulkan/panvk_physical_device.c
++++ b/src/panfrost/vulkan/panvk_physical_device.c
+@@ -1,6 +1,7 @@
+ panvk_physical_device_init(struct panvk_physical_device *device,
+                            struct panvk_instance *instance,
+                            drmDevicePtr drm_device)
+ {
++   device->kms_display_fd = -1;
+    VkResult result;
+ 
+    result = create_kmod_dev(device, instance, drm_device);
+diff --git a/src/panfrost/vulkan/panvk_wsi.c b/src/panfrost/vulkan/panvk_wsi.c
+index 0000000..0000001 100644
+--- a/src/panfrost/vulkan/panvk_wsi.c
++++ b/src/panfrost/vulkan/panvk_wsi.c
+@@ -8,6 +8,10 @@
+  * SPDX-License-Identifier: MIT
+  */
+ 
++#include <fcntl.h>
++#include <stdlib.h>
++#include <unistd.h>
++#include <xf86drm.h>
++
+ #include "panvk_wsi.h"
+ #include "panvk_instance.h"
+ #include "panvk_physical_device.h"
+@@ -42,11 +46,29 @@ panvk_wsi_init(struct panvk_physical_device *physical_device)
+       to_panvk_instance(physical_device->vk.instance);
+    VkResult result;
+ 
++   int display_fd = -1;
++   if (pan_kmod_dev_is_kbase(physical_device->kmod.dev)) {
++      const char *kms_path = getenv("PANVK_KMS_DEVICE");
++      if (!kms_path || !kms_path[0])
++         kms_path = "/dev/dri/card0";
++
++      display_fd = open(kms_path, O_RDWR | O_CLOEXEC);
++      if (display_fd >= 0 && drmSetMaster(display_fd) != 0) {
++         close(display_fd);
++         display_fd = -1;
++      }
++   }
++   physical_device->kms_display_fd = display_fd;
++
+    result = wsi_device_init(&physical_device->wsi_device,
+                             panvk_physical_device_to_handle(physical_device),
+-                            panvk_wsi_proc_addr, &instance->vk.alloc, -1,
++                            panvk_wsi_proc_addr, &instance->vk.alloc, display_fd,
+                             &instance->drirc.options,
+                             &(struct wsi_device_options){.sw_device = false});
+-   if (result != VK_SUCCESS)
++   if (result != VK_SUCCESS) {
++      if (physical_device->kms_display_fd >= 0) {
++         drmDropMaster(physical_device->kms_display_fd);
++         close(physical_device->kms_display_fd);
++         physical_device->kms_display_fd = -1;
++      }
+       return result;
++   }
+ 
+    physical_device->wsi_device.supports_modifiers = true;
+    physical_device->wsi_device.can_present_on_device =
+@@ -71,6 +93,11 @@ panvk_wsi_finish(struct panvk_physical_device *physical_device)
+ 
+    physical_device->vk.wsi_device = NULL;
+    wsi_device_finish(&physical_device->wsi_device, &instance->vk.alloc);
++   if (physical_device->kms_display_fd >= 0) {
++      drmDropMaster(physical_device->kms_display_fd);
++      close(physical_device->kms_display_fd);
++      physical_device->kms_display_fd = -1;
++   }
+ }
