@@ -36,7 +36,7 @@ jobs:
             printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
             apt-get update
             mkdir -p /tmp/arm64-debs && cd /tmp/arm64-debs
-            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libstdc++6:arm64 libstdc++-8-dev:arm64
+            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libgcc-8-dev:arm64 libstdc++6:arm64 libstdc++-8-dev:arm64
             for pkg in ./*.deb; do dpkg-deb -x "$pkg" /sysroot; done
             mkdir -p /sysroot/usr/lib/aarch64-linux-gnu
             ln -sf ../../../lib/aarch64-linux-gnu/libm.so.6 /sysroot/usr/lib/aarch64-linux-gnu/libm.so
@@ -46,6 +46,8 @@ jobs:
           test -f "$RUNNER_TEMP/r36s-sysroot/usr/include/stdio.h"
           test -f "$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu/libc.so.6"
           test -f "$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu/libc.so"
+          test -f "$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/libgcc_eh.a"
+          test -f "$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/libgcc.a"
       - name: Clone pinned PanVK source and apply KMS patch
         shell: bash
         run: |
@@ -61,8 +63,8 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/aarch64-buster.ini" <<EOF
           [binaries]
-          c = ['clang-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr']
-          cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/c++/8', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/aarch64-linux-gnu/c++/8', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/c++/8/backward']
+          c = ['clang-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=$RUNNER_TEMP/r36s-sysroot/usr', '-B$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/']
+          cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=$RUNNER_TEMP/r36s-sysroot/usr', '-B$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8/', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/c++/8', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/aarch64-linux-gnu/c++/8', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/c++/8/backward']
           c_ld = 'lld'
           cpp_ld = 'lld'
           ar = 'llvm-ar-20'
