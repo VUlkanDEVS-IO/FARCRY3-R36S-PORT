@@ -179,3 +179,8 @@ The two probe binaries were transferred and executed from `/tmp`; no system file
 The Mesa KHR_display WSI implementation used by PanVK does not stop at display enumeration. Its swapchain presentation path performs DRM atomic property updates and calls `drmModeAtomicCommit`; it also reacquires/releases DRM master as needed. Therefore, a successful Vulkan display surface query is only an intermediate gate. The R36S Rockchip DRM node `/dev/dri/card0` must expose working atomic modesetting, connector/CRTC/plane properties and a compatible scanout format/modifier.
 
 The ArkOS kernel is `4.4.189`; atomic support in this vendor kernel has not yet been verified. The final 640x480 gate must create a swapchain, acquire an image, submit a clear, present it through DRM atomic commit, and restore EmulationStation. If the kernel's DRM driver lacks atomic support or the required plane properties, a direct PanVK KHR_display path will need a different KMS bridge or GLES fallback.
+
+
+### Private loader cross-link correction
+
+The first private Vulkan loader cross-build produced a valid AArch64 `libvulkan.so.1.3.290`, but its GLIBC symbol ceiling was `GLIBC_2.38`, so it was correctly rejected for ArkOS. The cause is the host AArch64 GCC runtime being pulled into the shared library. The cross-build now requests static libgcc to avoid importing the host runtime; the next CI run must still pass the explicit GLIBC <= 2.28 check before the loader is accepted.
