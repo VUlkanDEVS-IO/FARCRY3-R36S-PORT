@@ -196,7 +196,6 @@ int main(void) {
     int xenosGpu=(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3 &&
                   f.vertexPipelineStoresAndAtomics && f.fragmentStoresAndAtomics &&
                   combined);
-    if(xenosGpu) xenosCoreCompatible=1;
     if(!graphics || !compute || !combined || !f.vertexPipelineStoresAndAtomics ||
        !f.fragmentStoresAndAtomics) overall=1;
     if(combined){
@@ -212,6 +211,8 @@ int main(void) {
         VkQueue queue=VK_NULL_HANDLE;
         if(GetDeviceQueue)GetDeviceQueue(dev,family,0,&queue);
         result("graphics+compute queue retrieval",queue!=VK_NULL_HANDLE);
+        if(xenosGpu && queue!=VK_NULL_HANDLE) xenosCoreCompatible=1;
+        if(queue==VK_NULL_HANDLE) overall=1;
         if(DestroyDevice)DestroyDevice(dev,NULL);
         result("device creation with Xenos core features",1);
       } else { result("device creation with Xenos core features",0); overall=1; }
