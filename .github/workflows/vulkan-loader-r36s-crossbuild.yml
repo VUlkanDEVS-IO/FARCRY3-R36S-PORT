@@ -1,0 +1,106 @@
+name: Private Vulkan 1.3 loader ARM64 GLIBC 2.28
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/vulkan-loader-r36s-crossbuild.yml"
+      - "docs/GRAPHICS-BACKEND-DECISION.md"
+jobs:
+  build-loader:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross toolchain and CMake
+        shell: bash
+        run: |
+          set -euxo pipefail
+          wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+          chmod +x /tmp/llvm.sh
+          sudo /tmp/llvm.sh 20
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config python3-venv clang-20 lld-20 gcc-aarch64-linux-gnu
+      - name: Prepare Debian Buster ARM64 GLIBC 2.28 sysroot
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/r36s-sysroot"
+          docker run --rm -v "$RUNNER_TEMP/r36s-sysroot:/sysroot" debian:buster bash -lc '
+            set -eux
+            dpkg --add-architecture arm64
+            sed -i "s|deb.debian.org/debian|archive.debian.org/debian|g; s|security.debian.org/debian-security|archive.debian.org/debian-security|g" /etc/apt/sources.list
+            printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
+            apt-get update
+            mkdir -p /tmp/arm64-debs && cd /tmp/arm64-debs
+            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libstdc++6:arm64
+            for pkg in ./*.deb; do dpkg-deb -x "$pkg" /sysroot; done
+          '
+          test -f "$RUNNER_TEMP/r36s-sysroot/usr/include/stdio.h"
+          test -f "$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu/libc.so.6"
+      - name: Fetch Vulkan-Headers and Vulkan-Loader 1.3.290
+        run: |
+          git clone --depth 1 --branch v1.3.290 https://github.com/KhronosGroup/Vulkan-Headers.git "$RUNNER_TEMP/Vulkan-Headers"
+          git clone --depth 1 --branch v1.3.290 https://github.com/KhronosGroup/Vulkan-Loader.git "$RUNNER_TEMP/Vulkan-Loader"
+          cmake -S "$RUNNER_TEMP/Vulkan-Headers" -B "$RUNNER_TEMP/vkheaders-build" -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/vkheaders-install"
+          cmake --build "$RUNNER_TEMP/vkheaders-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/vkheaders-build"
+      - name: Configure AArch64 cross toolchain
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/aarch64-buster.cmake" <<EOF
+          set(CMAKE_SYSTEM_NAME Linux)
+          set(CMAKE_SYSTEM_PROCESSOR aarch64)
+          set(CMAKE_SYSROOT "$RUNNER_TEMP/r36s-sysroot")
+          set(CMAKE_C_COMPILER clang-20)
+          set(CMAKE_C_COMPILER_TARGET aarch64-linux-gnu)
+          set(CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN /usr)
+          set(CMAKE_CXX_COMPILER clang++-20)
+          set(CMAKE_CXX_COMPILER_TARGET aarch64-linux-gnu)
+          set(CMAKE_CXX_COMPILER_EXTERNAL_TOOLCHAIN /usr)
+          set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld-20")
+          set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld-20")
+          set(CMAKE_FIND_ROOT_PATH "$RUNNER_TEMP/r36s-sysroot")
+          set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+          set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+          set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+          set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE NEVER)
+          EOF
+      - name: Build private Vulkan loader
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -S "$RUNNER_TEMP/Vulkan-Loader" -B "$RUNNER_TEMP/vulkan-loader-build" \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/aarch64-buster.cmake" \
+            -DVulkanHeaders_DIR="$RUNNER_TEMP/vkheaders-install/share/cmake/VulkanHeaders" \
+            -DVULKAN_HEADERS_INSTALL_DIR="$RUNNER_TEMP/vkheaders-install" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/vulkan-loader-install" \
+            -DBUILD_TESTS=OFF \
+            -DBUILD_WSI_XCB_SUPPORT=OFF \
+            -DBUILD_WSI_XLIB_SUPPORT=OFF \
+            -DBUILD_WSI_WAYLAND_SUPPORT=OFF \
+            -DBUILD_WSI_DIRECTFB_SUPPORT=OFF
+          cmake --build "$RUNNER_TEMP/vulkan-loader-build" --target vulkan --parallel 2
+          cmake --install "$RUNNER_TEMP/vulkan-loader-build"
+      - name: Verify loader architecture and GLIBC ABI
+        shell: bash
+        run: |
+          set -euxo pipefail
+          find "$RUNNER_TEMP/vulkan-loader-install" -name 'libvulkan.so*' -exec file {} \;
+          LIB=$(find "$RUNNER_TEMP/vulkan-loader-install" -name 'libvulkan.so.1*' -type f | head -1)
+          test -n "$LIB"
+          readelf -h "$LIB" | grep -E 'Class:|Machine:'
+          readelf -d "$LIB" | grep SONAME
+          MAX_GLIBC=$(readelf --version-info "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "Private loader GLIBC ceiling: $MAX_GLIBC"
+          test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
+          mkdir -p "$RUNNER_TEMP/loader-package/lib"
+          cp -a "$RUNNER_TEMP/vulkan-loader-install"/lib/aarch64-linux-gnu/libvulkan.so* "$RUNNER_TEMP/loader-package/lib/" 2>/dev/null || \
+            cp -a "$RUNNER_TEMP/vulkan-loader-install"/lib/libvulkan.so* "$RUNNER_TEMP/loader-package/lib/"
+          cd "$RUNNER_TEMP/loader-package"
+          zip -r "$RUNNER_TEMP/darkzzz-vulkan-loader-r36s.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darkzzz-vulkan-loader-r36s-glibc228
+          path: ${{ runner.temp }}/darkzzz-vulkan-loader-r36s.zip
+          if-no-files-found: error
