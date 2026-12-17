@@ -113,7 +113,7 @@ int main(void) {
     VkExtensionProperties *exts=calloc(ec?ec:1,sizeof(*exts));
     if(exts) EnumExt(gpus[d],NULL,&ec,exts);
     printf("Device extensions: %u\n",ec);
-    const char *want[]={"VK_KHR_dynamic_rendering","VK_KHR_synchronization2","VK_KHR_timeline_semaphore","VK_EXT_fragment_shader_interlock","VK_EXT_sample_locations","VK_KHR_shader_float16_int8","VK_EXT_shader_atomic_float","VK_EXT_robustness2","VK_KHR_swapchain","VK_KHR_display","VK_KHR_get_physical_device_properties2"};
+    const char *want[]={"VK_KHR_dynamic_rendering","VK_KHR_synchronization2","VK_KHR_maintenance4","VK_KHR_timeline_semaphore","VK_EXT_fragment_shader_interlock","VK_EXT_sample_locations","VK_KHR_shader_float16_int8","VK_EXT_shader_atomic_float","VK_EXT_robustness2","VK_KHR_swapchain","VK_KHR_display","VK_KHR_get_physical_device_properties2"};
     for(unsigned i=0;i<sizeof(want)/sizeof(want[0]);i++) result(want[i],exts&&HAS_EXT(want[i]));
     const char *optionalExts[]={"VK_EXT_fragment_shader_interlock","VK_EXT_custom_border_color","VK_EXT_robustness2","VK_EXT_extended_dynamic_state3","VK_EXT_shader_stencil_export","VK_EXT_memory_budget","VK_KHR_dedicated_allocation","VK_KHR_get_memory_requirements2","VK_KHR_bind_memory2","VK_KHR_image_format_list","VK_KHR_spirv_1_4"};
     for(unsigned i=0;i<sizeof(optionalExts)/sizeof(optionalExts[0]);i++) result(optionalExts[i],exts&&HAS_EXT(optionalExts[i]));
@@ -122,11 +122,17 @@ int main(void) {
     if(GetFeatures2 && p.apiVersion>=VK_API_VERSION_1_1){
       VkPhysicalDeviceVulkan13Features f13={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
       VkPhysicalDeviceVulkan12Features f12={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
+      VkPhysicalDeviceDynamicRenderingFeatures dynamicRendering={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES};
+      VkPhysicalDeviceSynchronization2Features synchronization2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES};
+      VkPhysicalDeviceMaintenance4Features maintenance4={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_FEATURES};
       VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT interlock={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT};
       VkPhysicalDeviceCustomBorderColorFeaturesEXT border={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT};
       VkPhysicalDeviceRobustness2FeaturesEXT robust2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
       VkPhysicalDeviceExtendedDynamicState3FeaturesEXT dyn3={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
       void *chain=NULL;
+      if(exts&&HAS_EXT("VK_KHR_dynamic_rendering")){dynamicRendering.pNext=chain;chain=&dynamicRendering;}
+      if(exts&&HAS_EXT("VK_KHR_synchronization2")){synchronization2.pNext=chain;chain=&synchronization2;}
+      if(exts&&HAS_EXT("VK_KHR_maintenance4")){maintenance4.pNext=chain;chain=&maintenance4;}
       if(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3){f13.pNext=chain;chain=&f13;}
       if(p.apiVersion>=VK_API_VERSION_1_2 && appApi>=VK_API_VERSION_1_2){f12.pNext=chain;chain=&f12;}
       if(exts&&HAS_EXT("VK_EXT_fragment_shader_interlock")){interlock.pNext=chain;chain=&interlock;}
@@ -151,6 +157,10 @@ int main(void) {
         result("synchronization2",f13.synchronization2);
         result("maintenance4",f13.maintenance4);
         result("shaderDemoteToHelperInvocation",f13.shaderDemoteToHelperInvocation);
+      } else {
+        if(exts&&HAS_EXT("VK_KHR_dynamic_rendering")) result("dynamicRendering (KHR)",dynamicRendering.dynamicRendering);
+        if(exts&&HAS_EXT("VK_KHR_synchronization2")) result("synchronization2 (KHR)",synchronization2.synchronization2);
+        if(exts&&HAS_EXT("VK_KHR_maintenance4")) result("maintenance4 (KHR)",maintenance4.maintenance4);
       }
       if(exts&&HAS_EXT("VK_EXT_fragment_shader_interlock")){
         result("fragmentShaderSampleInterlock",interlock.fragmentShaderSampleInterlock);
