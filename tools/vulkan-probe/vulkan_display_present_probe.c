@@ -65,7 +65,6 @@ static int present_surface(PFN_GIPA gipa, VkInstance instance,
     puts("VK_KHR_swapchain missing"); goto done;
   }
 
-  r = get_caps(gpu, surface, &(VkSurfaceCapabilitiesKHR){0});
   VkSurfaceCapabilitiesKHR caps = {0};
   r = get_caps(gpu, surface, &caps);
   printf("Surface capabilities: %d extent=%ux%u min=%ux%u max=%ux%u usage=0x%x\n",
@@ -475,8 +474,8 @@ int main(void) {
               if (caps.supportedAlpha & alternatives[a]) { alpha = alternatives[a]; chosen = 1; break; }
             if (!chosen) continue;
           }
-          VkDisplayPlaneSurfaceCreateInfoKHR sci = {
-            .sType = VK_STRUCTURE_TYPE_DISPLAY_PLANE_SURFACE_CREATE_INFO_KHR,
+          VkDisplaySurfaceCreateInfoKHR sci = {
+            .sType = VK_STRUCTURE_TYPE_DISPLAY_SURFACE_CREATE_INFO_KHR,
             .displayMode = modes[m].displayMode,
             .planeIndex = p,
             .planeStackIndex = planes[p].currentStackIndex,
