@@ -130,9 +130,11 @@ int main(void) {
       VkPhysicalDeviceRobustness2FeaturesEXT robust2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
       VkPhysicalDeviceExtendedDynamicState3FeaturesEXT dyn3={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
       void *chain=NULL;
-      if(exts&&HAS_EXT("VK_KHR_dynamic_rendering")){dynamicRendering.pNext=chain;chain=&dynamicRendering;}
-      if(exts&&HAS_EXT("VK_KHR_synchronization2")){synchronization2.pNext=chain;chain=&synchronization2;}
-      if(exts&&HAS_EXT("VK_KHR_maintenance4")){maintenance4.pNext=chain;chain=&maintenance4;}
+      if(p.apiVersion<VK_API_VERSION_1_3 || appApi<VK_API_VERSION_1_3){
+        if(exts&&HAS_EXT("VK_KHR_dynamic_rendering")){dynamicRendering.pNext=chain;chain=&dynamicRendering;}
+        if(exts&&HAS_EXT("VK_KHR_synchronization2")){synchronization2.pNext=chain;chain=&synchronization2;}
+        if(exts&&HAS_EXT("VK_KHR_maintenance4")){maintenance4.pNext=chain;chain=&maintenance4;}
+      }
       if(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3){f13.pNext=chain;chain=&f13;}
       if(p.apiVersion>=VK_API_VERSION_1_2 && appApi>=VK_API_VERSION_1_2){f12.pNext=chain;chain=&f12;}
       if(exts&&HAS_EXT("VK_EXT_fragment_shader_interlock")){interlock.pNext=chain;chain=&interlock;}
