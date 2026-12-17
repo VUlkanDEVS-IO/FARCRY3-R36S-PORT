@@ -18,6 +18,7 @@ jobs:
       - name: Check and apply KMS display fd patch
         run: |
           set -euxo pipefail
+          sha256sum "$GITHUB_WORKSPACE/patches/panvk-kms-display-fd.patch"
           git -C "$RUNNER_TEMP/mali-panvk" apply --check "$GITHUB_WORKSPACE/patches/panvk-kms-display-fd.patch"
           git -C "$RUNNER_TEMP/mali-panvk" apply "$GITHUB_WORKSPACE/patches/panvk-kms-display-fd.patch"
           git -C "$RUNNER_TEMP/mali-panvk" diff --check
