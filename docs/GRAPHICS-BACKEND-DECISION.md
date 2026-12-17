@@ -1,0 +1,101 @@
+# Decisão de backend gráfico — R36S / Far Cry 3
+
+Data da auditoria: 2026-12-17
+
+Repositório consumidor: `VUlkanDEVS-IO/FARCRY3-R36S-PORT`
+Branch: `feature/arkos-launcher-package`
+Base ReXGlue auditada: `barbaruiva25/fc3-nx`
+Commit upstream fixado: `fd4f80cce3f96b0114d3977679c3a046ba0fae0f`
+
+## Decisão
+
+**Não substituir Vulkan por OpenGL ES no CMake e não iniciar ainda um backend GLES completo.** Manter o backend Xenos Vulkan original como alvo preferencial, mas tratar sua execução no R36S como experimental até passar os testes de driver, API e apresentação. SDL3 + OpenGL ES 3.2 foi comprovado no aparelho, mas isso só comprova o contexto GLES, não a existência de um renderer Xenos GLES.
+
+DirectX 12 não é um backend nativo viável para ArkOS/Linux. O caminho D3D12 do SDK é condicional a `REXGLUE_USE_D3D12` e não é selecionado para Linux. Uma camada D3D12→Vulkan apenas recolocaria a dependência de Vulkan, sem resolver o driver.
+
+## Evidências no código upstream
+
+### O núcleo Xenos é compartilhado, mas o backend não é
+
+`sdk/src/graphics/CMakeLists.txt` separa:
+- núcleo compartilhado: processamento de pacotes, registradores, primitive processor, caches de render target/textura, memória compartilhada e intérprete/tradutor de shader;
+- fontes Vulkan: `vulkan/graphics_system.cpp`, `vulkan/command_processor.cpp`, `vulkan/primitive_processor.cpp`, `vulkan/render_target_cache.cpp`, `vulkan/texture_cache.cpp`, `vulkan/shared_memory.cpp`, `vulkan/shader.cpp`;
+- tradução SPIR-V: `pipeline/shader/spirv_*.cpp`;
+- backend D3D12: conjunto separado de fontes.
+
+O contrato comum `GraphicsSystem` e `CommandProcessor` permite criar um novo backend, mas os objetos concretos de GPU, recursos, pipelines e shaders continuam específicos da API. O tradutor SPIR-V também recebe propriedades/features de `VulkanDevice`. Portanto, GLES exigiria mais do que trocar flags: seria um novo backend, com gerenciamento de recursos, EDRAM/resolves, cache de render targets e texturas, pipelines, sincronização e tradução de shaders para GLSL ES.
+
+### Requisitos Vulkan usados pelo Xenos
+
+O código Vulkan consulta e utiliza recursos como:
+- `fragmentStoresAndAtomics` e `vertexPipelineStoresAndAtomics`;
+- `VK_KHR_dynamic_rendering` / Vulkan 1.3;
+- SPIR-V e pipelines de compute para operações de EDRAM, resolves, conversão e textura;
+- extensões/recursos opcionais como shader interlock, sample-rate shading, non-solid fill e outros caminhos condicionais.
+
+A versão máxima solicitada pelo SDK está definida em `sdk/include/rex/ui/vulkan/device.h` como Vulkan 1.3. A compatibilidade do driver não pode ser inferida só por enumerar a GPU: é necessário validar os recursos efetivamente requeridos pelo `VulkanCommandProcessor::SetupContext`, pelo render target cache e pelo tradutor.
+
+### Bloqueio de apresentação
+
+O SDK Linux atual habilita `VK_KHR_xcb_surface` e `VK_KHR_wayland_surface`. `VulkanPresenter` reconhece XCB/Wayland e usa swapchain. O launcher ArkOS inicia em SDL KMSDRM. Não há no código auditado um caminho de superfície Vulkan DRM/KMS/`VK_KHR_display` pronto para esse launcher.
+
+Assim, mesmo que um ICD carregue e crie `VkDevice`, ainda será necessário resolver a apresentação. A proposta de superfície DRM/display precisa ser implementada e testada isoladamente, respeitando o ownership do display para não conflitar com EmulationStation.
+
+## Hardware e ambiente já medidos
+
+- R36S / RK3326 / Mali-G31.
+- Kernel ArkOS: `4.4.189`.
+- GLIBC do sistema: `2.30`.
+- Driver de kernel Mali proprietário/kbase e `/dev/mali0`.
+- DRM: `/dev/dri/card0`, `renderD128`.
+- SDL3 GLES: contexto ES 3.2 e renderer Mali-G31 inicializaram no teste anterior.
+- Loader Vulkan de sistema identificado como `libvulkan.so.1.1.114`.
+
+### MaliSX2 0.7.1
+
+O pacote Linux ARM64 foi transferido para `/tmp/darkzzz-malisx2`, com SHA-256 conferido. O script `--check` identificou a GPU, mas não inicializa uma instância Vulkan. O carregamento da biblioteca falhou com GLIBC 2.32, 2.33 e 2.34 ausentes no sistema GLIBC 2.30.
+
+**Resultado:** MaliSX2 0.7.1 não é utilizável com o loader padrão do ArkOS. Não declarar Vulkan funcional.
+
+## Alternativas e avaliação
+
+### A. Vulkan privado com ICD compatível (prioridade de investigação)
+
+Investigar `JimVulkan/mali-panvk`, que oferece uma variante Linux/GLIBC para Mali sobre kbase, além da variante Android. O README lista G31 como suportada na família Bifrost, mas os dispositivos Bifrost testados explicitamente são G76/G72/G52; G31 não está entre os testes publicados. A variante Linux/GLIBC deve ser compilada com sysroot compatível com GLIBC 2.30, se a base Mesa e as dependências permitirem.
+
+Não presumir que a versão Linux tem WSI DRM funcional. Confirmar no código e com probe. Também não presumir que qualquer ICD Mesa implementa todos os recursos Vulkan exigidos pelo Xenos.
+
+MaliSX2 pode continuar como experimento separado, mas seu próprio escopo é focado no conjunto Vulkan usado por ARMSX2. A cobertura do renderer Xenos precisa ser comparada antes de qualquer uso.
+
+### B. Backend Xenos OpenGL ES (plano alternativo)
+
+Só iniciar se a trilha Vulkan falhar em um bloqueio irremovível. Reaproveitar o processamento Xenos comum, mas implementar backend GLES separado. Não prometer equivalência de recursos: algumas operações de shader/EDRAM e sincronização Vulkan não têm correspondência direta em GLES 3.2. Será necessário definir uma estratégia de fallback para compute, atomics, interlock, formatos e resolves.
+
+### C. DirectX
+
+D3D12 é Windows-only no SDK e não deve ser alvo de build no ArkOS. Wine/vkd3d não é solução adequada para o RK3326 e não remove a necessidade de Vulkan.
+
+## Plano de testes — gates obrigatórios
+
+1. **Driver/ABI:** compilar ou obter ICD ARM64 que carregue com GLIBC 2.30, sem substituir bibliotecas globais.
+2. **Loader:** validar loader Vulkan compatível com a versão de API e o ICD em diretório privado.
+3. **Probe Vulkan:** executar `vkCreateInstance`, enumerar extensões, GPU física, propriedades, features, `vkCreateDevice` e fila gráfica/compute.
+4. **Cobertura Xenos:** confrontar features e extensões retornadas com as verificações do Xenos Vulkan (compute, storage atomics, formatos, sample-rate, interlock, dynamic rendering etc.). Falha em requisito obrigatório encerra a trilha daquele ICD.
+5. **WSI:** provar uma superfície/swapchain no modo de vídeo real do ArkOS. O teste deve confirmar aquisição, apresentação e restauração da tela. Não iniciar jogo durante este gate.
+6. **Smoke test gráfico:** executar teste Vulkan simples de clear/triângulo fullscreen 640x480 em processo isolado.
+7. **Integração:** só então alterar o SDK para uma superfície DRM/display ou outro caminho de janela validado.
+8. **Runtime Far Cry 3:** depois dos gates gráficos, continuar os bloqueios independentes de codegen, dados do usuário, boot, threads e gameplay.
+
+## Regras de segurança para o launcher DARKZzz
+
+- Nenhuma alteração em `/lib`, `/usr/lib`, symlinks globais, kernel ou pacotes do ArkOS.
+- Driver e loader de teste em diretório exclusivo de `/tmp`, com SHA-256 fixo e validação de arquivo.
+- Variáveis de ambiente limitadas ao processo do jogo.
+- Limpar arquivos temporários com `trap` após encerrar o processo.
+- Não remover caches persistentes úteis (shaders/saves).
+- Não iniciar fallback automático Vulkan→GLES sem backend GLES Xenos real.
+- Em caso de falha, registrar etapa, código Vulkan e log em diretório persistente pequeno.
+
+## Estado
+
+Esta auditoria é uma decisão de arquitetura/documentação, não uma implementação do backend e não uma build jogável. O próximo artefato de engenharia deve ser um probe Vulkan mínimo para o R36S e uma avaliação de build do PanVK kbase com GLIBC 2.30. Nenhum backend deve ser declarado funcional antes dos gates acima.
