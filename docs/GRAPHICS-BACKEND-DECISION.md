@@ -146,3 +146,12 @@ The first standalone Vulkan probe build completed successfully with a maximum GL
 ### PanVK CI toolchain correction
 
 The first cross-build attempts exposed build-host prerequisites rather than R36S incompatibilities: LLVM/SPIR-V translator packages must use the same major version, Mesa 27 requires Meson >= 1.4, and the Debian Buster ARM64 sysroot must be extracted as foreign-architecture packages rather than executed under QEMU. The CI workflow now aligns LLVM 20 + SPIR-V Translator 20, installs Meson >= 1.4 in an isolated Python virtual environment, and assembles a Buster ARM64 sysroot without emulating the target userspace.
+
+
+## PanVK kbase ABI handshake audit
+
+The current PanVK `src/panfrost/lib/kmod/kbase_kmod.c` does not infer compatibility from the GPU name alone. It first attempts the CSF version-check ioctl using UAPI `1.21`, then falls back to the Job Manager version-check ioctl using `11.31`. After a successful fresh-context handshake it performs `SET_FLAGS`, maps a tracking page and queries GPU properties. The source comments identify `11.31` as the reference DDK handshake for its JM path.
+
+The R36S is running kernel `4.4.189` and exposes a Mali-G31 Job Manager-era driver, but the actual kbase UAPI version has not yet been confirmed. A successful `gpuinfo` sysfs read only identifies the GPU; it does not prove the version-check ioctl or memory-management UAPI is compatible.
+
+The first hardware run must therefore be limited to the standalone Vulkan probe and the ICD's normal device enumeration/device creation. Do not manually issue speculative kbase allocation ioctls. If PanVK fails at `VERSION_CHECK`, `GET_GPUPROPS`, or context initialization, preserve the exact errno/log and stop; do not keep retrying different guessed UAPI versions on the live kernel.
