@@ -10,7 +10,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install LLVM 21 and Mesa build tools
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Install LLVM 20 and Mesa build tools
         shell: bash
         run: |
           set -euxo pipefail
