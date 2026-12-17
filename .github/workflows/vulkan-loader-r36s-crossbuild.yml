@@ -36,6 +36,10 @@ jobs:
             ln -sf ../../../lib/aarch64-linux-gnu/libm.so.6 /sysroot/usr/lib/aarch64-linux-gnu/libm.so
             ln -sf ../../../lib/aarch64-linux-gnu/libdl.so.2 /sysroot/usr/lib/aarch64-linux-gnu/libdl.so
             ln -sf ../../../lib/aarch64-linux-gnu/libpthread.so.0 /sysroot/usr/lib/aarch64-linux-gnu/libpthread.so
+            mkdir -p /sysroot/usr/lib/gcc/aarch64-linux-gnu/8
+            ln -sfn /sysroot/lib/aarch64-linux-gnu/libgcc_s.so.1 /sysroot/usr/lib/gcc/aarch64-linux-gnu/8/libgcc_s.so
+            ln -sfn /sysroot/lib/aarch64-linux-gnu/libgcc_s.so.1 /sysroot/usr/lib/aarch64-linux-gnu/libgcc_s.so
+            ln -sfn /sysroot/lib/aarch64-linux-gnu/librt.so.1 /sysroot/usr/lib/aarch64-linux-gnu/librt.so
           '
           test -f "$RUNNER_TEMP/r36s-sysroot/usr/include/stdio.h"
           test -f "$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu/libc.so.6"
