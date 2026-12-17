@@ -14,25 +14,34 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install AArch64 toolchain
+      - name: Build against legacy Ubuntu 18.04 ARM64 sysroot (glibc 2.27)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu
-      - name: Configure Cortex-A35 target
-        run: |
-          cmake -S . -B out/r36s-runtime -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=cmake/r36s-linux-aarch64.cmake \
-            -DCMAKE_BUILD_TYPE=Release
-      - name: Build native diagnostics
-        run: cmake --build out/r36s-runtime --verbose
-      - name: Verify ARM64 and runtime ABI
-        run: |
-          file out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe
-          aarch64-linux-gnu-readelf -h out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe | grep -E 'Class:|Machine:'
-          aarch64-linux-gnu-readelf --version-info out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe | grep -o 'GLIBC_[0-9.]*' | sort -Vu
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -w /src \
+            ubuntu:18.04 bash -euxo pipefail -c '
+              sed -i -e "s|archive.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g" \
+                     -e "s|security.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g" \
+                     /etc/apt/sources.list
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                cmake ninja-build g++-aarch64-linux-gnu binutils-aarch64-linux-gnu file
+              mkdir -p /src/out/r36s-runtime
+              cd /src/out/r36s-runtime
+              cmake /src -G Ninja \
+                -DCMAKE_TOOLCHAIN_FILE=/src/cmake/r36s-linux-aarch64.cmake \
+                -DCMAKE_BUILD_TYPE=Release
+              cmake --build . --verbose
+              file platform/r36s/r36s_sdl3_gl_probe
+              aarch64-linux-gnu-readelf -h platform/r36s/r36s_sdl3_gl_probe | grep -E "Class:|Machine:"
+              echo "=== REQUIRED GLIBC SYMBOL VERSIONS ==="
+              aarch64-linux-gnu-readelf --version-info platform/r36s/r36s_sdl3_gl_probe | grep -o "GLIBC_[0-9.]*" | sort -Vu
+              max_glibc=$(aarch64-linux-gnu-readelf --version-info platform/r36s/r36s_sdl3_gl_probe | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1)
+              test -z "$max_glibc" || dpkg --compare-versions "${max_glibc#GLIBC_}" le "2.27"
+            '
       - uses: actions/upload-artifact@v4
         with:
-          name: r36s-runtime-graphics-probe-arm64
+          name: r36s-runtime-graphics-probe-arm64-glibc227
           path: |
             out/r36s-runtime/platform/r36s/r36s_probe
             out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe
