@@ -1,0 +1,44 @@
+name: R36S Vulkan probe ARM64
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/vulkan-probe/**"
+      - ".github/workflows/vulkan-probe-arm64.yml"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Fetch Vulkan headers
+        run: git clone --depth 1 --branch v1.3.290 https://github.com/KhronosGroup/Vulkan-Headers.git /tmp/Vulkan-Headers
+      - name: Build against Debian 10 glibc sysroot
+        shell: bash
+        run: |
+          set -euxo pipefail
+          docker run --rm --platform linux/arm64 \
+            -v "$GITHUB_WORKSPACE:/src" -v /tmp/Vulkan-Headers:/vkheaders:ro \
+            debian:buster bash -lc '
+              set -eux
+              sed -i "s|deb.debian.org/debian|archive.debian.org/debian|g; s|security.debian.org/debian-security|archive.debian.org/debian-security|g" /etc/apt/sources.list
+              printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
+              apt-get update
+              apt-get install -y --no-install-recommends gcc libc6-dev make
+              gcc -O2 -Wall -Wextra -I/vkheaders/include /src/tools/vulkan-probe/vulkan_probe.c -o /src/vulkan-probe-r36s -ldl
+              readelf --version-info /src/vulkan-probe-r36s | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1
+              chmod 755 /src/vulkan-probe-r36s
+            '
+      - name: Verify ABI ceiling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils
+          MAX_GLIBC=$(readelf --version-info vulkan-probe-r36s | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "Probe GLIBC ceiling: $MAX_GLIBC"
+          test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darkzzz-vulkan-probe-r36s-arm64
+          path: vulkan-probe-r36s
