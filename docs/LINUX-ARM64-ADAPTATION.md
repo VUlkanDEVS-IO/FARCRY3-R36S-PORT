@@ -42,6 +42,26 @@ No Linux, o SDK seleciona Vulkan por padrão. A validação SDL3/GLES anterior
 só prova que SDL3 consegue criar contexto GLES no R36S; ela não substitui
 Vulkan e não prova compatibilidade do plugin Xenos.
 
+### Auditoria real do R36S (17/12/2026)
+
+Consulta executada no próprio ArkOS via SSH USB OTG, com saída confirmada:
+
+- `uname -m`: `aarch64`.
+- `getconf GNU_LIBC_VERSION`: `glibc 2.30`.
+- `vulkaninfo`: não encontrado no PATH.
+- `/usr/share/vulkan/icd.d`: não existe.
+- `/usr/include/vulkan`: não existe.
+- `/usr/lib/aarch64-linux-gnu/libvulkan.so.1` existe e aponta para
+  `libvulkan.so.1.1.114`.
+
+**Conclusão:** o sistema tem apenas o loader Vulkan visível nesta auditoria;
+nenhum manifest ICD ou headers foi encontrado nos caminhos consultados.
+Não há prova de driver Vulkan Mali-G31 funcional, nem enumeração de GPU,
+criação de VkDevice ou swapchain. Portanto, o backend Xenos Vulkan permanece
+bloqueado até identificar/instalar uma pilha de driver compatível com o
+kernel 4.4.189 e validar um probe Vulkan completo. Não tratar SDL3/GLES como
+fallback automático do renderer Xenos.
+
 Antes de compilar/instalar o jogo, executar no R36S um probe Vulkan real:
 - criar VkInstance;
 - enumerar VkPhysicalDevice;
@@ -78,6 +98,7 @@ todas as bibliotecas de destino (SDL3, Vulkan, DRM e áudio).
 - [x] Confirmar que o SDK contém target Linux ARM64.
 - [x] Corrigir toolchain para a exigência Clang do SDK.
 - [x] Fixar a compilação para exigir sysroot explícito.
+- [x] Auditar loader/ICD/headers Vulkan visíveis no R36S; driver ainda não validado.
 - [ ] Executar probe Vulkan no R36S e validar dispositivo/fila/superfície.
 - [ ] Automatizar build host do SDK/codegen sem incluir dados do jogo no Git.
 - [ ] Cross-build AArch64 do executável completo com sysroot ArkOS.
