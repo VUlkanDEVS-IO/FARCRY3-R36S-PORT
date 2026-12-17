@@ -111,17 +111,58 @@ int main(void) {
     printf("Device extensions: %u\n",ec);
     const char *want[]={"VK_KHR_dynamic_rendering","VK_KHR_synchronization2","VK_KHR_timeline_semaphore","VK_EXT_fragment_shader_interlock","VK_EXT_sample_locations","VK_KHR_shader_float16_int8","VK_EXT_shader_atomic_float","VK_EXT_robustness2","VK_KHR_swapchain","VK_KHR_display","VK_KHR_get_physical_device_properties2"};
     for(unsigned i=0;i<sizeof(want)/sizeof(want[0]);i++) result(want[i],exts&&HAS_EXT(want[i]));
+    const char *optionalExts[]={"VK_EXT_fragment_shader_interlock","VK_EXT_custom_border_color","VK_EXT_robustness2","VK_EXT_extended_dynamic_state3","VK_EXT_shader_stencil_export","VK_EXT_memory_budget","VK_KHR_dedicated_allocation","VK_KHR_get_memory_requirements2","VK_KHR_bind_memory2","VK_KHR_image_format_list","VK_KHR_spirv_1_4"};
+    for(unsigned i=0;i<sizeof(optionalExts)/sizeof(optionalExts[0]);i++) result(optionalExts[i],exts&&HAS_EXT(optionalExts[i]));
     PFN_vkGetPhysicalDeviceFeatures2 GetFeatures2=(PFN_vkGetPhysicalDeviceFeatures2)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceFeatures2");
     if(!GetFeatures2) GetFeatures2=(PFN_vkGetPhysicalDeviceFeatures2)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceFeatures2KHR");
-    if(GetFeatures2 && p.apiVersion>=VK_API_VERSION_1_3){
+    if(GetFeatures2 && p.apiVersion>=VK_API_VERSION_1_1){
       VkPhysicalDeviceVulkan13Features f13={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
-      VkPhysicalDeviceFeatures2 f2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&f13};
+      VkPhysicalDeviceVulkan12Features f12={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
+      VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT interlock={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT};
+      VkPhysicalDeviceCustomBorderColorFeaturesEXT border={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT};
+      VkPhysicalDeviceRobustness2FeaturesEXT robust2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
+      VkPhysicalDeviceExtendedDynamicState3FeaturesEXT dyn3={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
+      void *chain=NULL;
+      if(p.apiVersion>=VK_API_VERSION_1_3){f13.pNext=chain;chain=&f13;}
+      if(p.apiVersion>=VK_API_VERSION_1_2){f12.pNext=chain;chain=&f12;}
+      if(exts&&HAS_EXT("VK_EXT_fragment_shader_interlock")){interlock.pNext=chain;chain=&interlock;}
+      if(exts&&HAS_EXT("VK_EXT_custom_border_color")){border.pNext=chain;chain=&border;}
+      if(exts&&HAS_EXT("VK_EXT_robustness2")){robust2.pNext=chain;chain=&robust2;}
+      if(exts&&HAS_EXT("VK_EXT_extended_dynamic_state3")){dyn3.pNext=chain;chain=&dyn3;}
+      VkPhysicalDeviceFeatures2 f2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=chain};
       GetFeatures2(gpus[d],&f2);
-      printf("Vulkan 1.3 feature flags:\n");
-      result("dynamicRendering",f13.dynamicRendering);
-      result("synchronization2",f13.synchronization2);
-      result("maintenance4",f13.maintenance4);
-    } else printf("Vulkan 1.3 feature query: unavailable or API < 1.3\n");
+      if(p.apiVersion>=VK_API_VERSION_1_2){
+        printf("Vulkan 1.2 feature flags:\\n");
+        result("bufferDeviceAddress",f12.bufferDeviceAddress);
+        result("runtimeDescriptorArray",f12.runtimeDescriptorArray);
+        result("descriptorBindingPartiallyBound",f12.descriptorBindingPartiallyBound);
+        result("descriptorBindingSampledImageUpdateAfterBind",f12.descriptorBindingSampledImageUpdateAfterBind);
+        result("descriptorBindingUpdateUnusedWhilePending",f12.descriptorBindingUpdateUnusedWhilePending);
+        result("scalarBlockLayout",f12.scalarBlockLayout);
+        result("uniformBufferStandardLayout",f12.uniformBufferStandardLayout);
+      }
+      if(p.apiVersion>=VK_API_VERSION_1_3){
+        printf("Vulkan 1.3 feature flags:\\n");
+        result("dynamicRendering",f13.dynamicRendering);
+        result("synchronization2",f13.synchronization2);
+        result("maintenance4",f13.maintenance4);
+        result("shaderDemoteToHelperInvocation",f13.shaderDemoteToHelperInvocation);
+      }
+      if(exts&&HAS_EXT("VK_EXT_fragment_shader_interlock")){
+        result("fragmentShaderSampleInterlock",interlock.fragmentShaderSampleInterlock);
+        result("fragmentShaderPixelInterlock",interlock.fragmentShaderPixelInterlock);
+      }
+      if(exts&&HAS_EXT("VK_EXT_custom_border_color")){
+        result("customBorderColors",border.customBorderColors);
+        result("customBorderColorWithoutFormat",border.customBorderColorWithoutFormat);
+      }
+      if(exts&&HAS_EXT("VK_EXT_robustness2")) result("nullDescriptor",robust2.nullDescriptor);
+      if(exts&&HAS_EXT("VK_EXT_extended_dynamic_state3")){
+        result("extendedDynamicState3ColorBlendEnable",dyn3.extendedDynamicState3ColorBlendEnable);
+        result("extendedDynamicState3ColorBlendEquation",dyn3.extendedDynamicState3ColorBlendEquation);
+        result("extendedDynamicState3ColorWriteMask",dyn3.extendedDynamicState3ColorWriteMask);
+      }
+    } else printf("Vulkan features2 query unavailable or API < 1.1\\n");
     uint32_t qc=0; GetQueues(gpus[d],&qc,NULL);
     VkQueueFamilyProperties *q=calloc(qc?qc:1,sizeof(*q)); if(q)GetQueues(gpus[d],&qc,q);
     int graphics=0,compute=0;
