@@ -172,3 +172,10 @@ Observed:
 Interpretation: the stock Vulkan loader has no usable ICD configured/available in this ArkOS image. This result does not show that the Mali GPU is incapable of Vulkan; it shows the current loader cannot create an instance without a compatible ICD. It also confirms a Vulkan 1.3 private loader is likely required because the stock loader reports only Vulkan API 1.1.0, below the Xenos SDK's 1.3 requirement.
 
 The two probe binaries were transferred and executed from `/tmp`; no system files or EmulationStation processes were changed. Next: finish the PanVK ARM64 GLIBC build, bundle a private Vulkan 1.3 loader built against the same old sysroot, and then repeat the probe with `VK_ICD_FILENAMES` pointing at the private ICD manifest.
+
+
+### Additional KMS presentation requirement: DRM atomic modesetting
+
+The Mesa KHR_display WSI implementation used by PanVK does not stop at display enumeration. Its swapchain presentation path performs DRM atomic property updates and calls `drmModeAtomicCommit`; it also reacquires/releases DRM master as needed. Therefore, a successful Vulkan display surface query is only an intermediate gate. The R36S Rockchip DRM node `/dev/dri/card0` must expose working atomic modesetting, connector/CRTC/plane properties and a compatible scanout format/modifier.
+
+The ArkOS kernel is `4.4.189`; atomic support in this vendor kernel has not yet been verified. The final 640x480 gate must create a swapchain, acquire an image, submit a clear, present it through DRM atomic commit, and restore EmulationStation. If the kernel's DRM driver lacks atomic support or the required plane properties, a direct PanVK KHR_display path will need a different KMS bridge or GLES fallback.
