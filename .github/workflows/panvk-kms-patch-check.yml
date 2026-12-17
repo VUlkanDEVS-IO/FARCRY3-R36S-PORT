@@ -1,4 +1,4 @@
-name: PanVK KMS WSI patch validation
+name: PanVK KMS WSI patch validation # r2
 on:
   workflow_dispatch:
   push:
