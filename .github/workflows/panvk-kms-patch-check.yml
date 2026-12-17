@@ -1,0 +1,24 @@
+name: PanVK KMS WSI patch validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/panvk-kms-patch-check.yml"
+      - "patches/panvk-kms-display-fd.patch"
+jobs:
+  patch-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned PanVK source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/JimVulkan/mali-panvk.git "$RUNNER_TEMP/mali-panvk"
+          git -C "$RUNNER_TEMP/mali-panvk" fetch --depth 1 origin f43437501d8cd8c0733327adaf87d818d86ce64b
+          git -C "$RUNNER_TEMP/mali-panvk" checkout --detach f43437501d8cd8c0733327adaf87d818d86ce64b
+      - name: Check and apply KMS display fd patch
+        run: |
+          set -euxo pipefail
+          git -C "$RUNNER_TEMP/mali-panvk" apply --check "$GITHUB_WORKSPACE/patches/panvk-kms-display-fd.patch"
+          git -C "$RUNNER_TEMP/mali-panvk" apply "$GITHUB_WORKSPACE/patches/panvk-kms-display-fd.patch"
+          git -C "$RUNNER_TEMP/mali-panvk" diff --check
+          git -C "$RUNNER_TEMP/mali-panvk" diff --stat
