@@ -141,3 +141,8 @@ The R36S exposes a separate display-controller DRM node `/dev/dri/card0` while t
 ### Current status
 
 The first standalone Vulkan probe build completed successfully with a maximum GLIBC symbol requirement of `GLIBC_2.17`. This proves the probe's ABI is suitable for the ArkOS GLIBC 2.30 baseline; it does not prove a Vulkan ICD works. The updated build including the SDL3 KMSDRM probe is still being validated by Actions. No Vulkan driver has yet been loaded successfully on the R36S, and no Vulkan frame has been presented.
+
+
+### PanVK CI toolchain correction
+
+The first cross-build attempts exposed build-host prerequisites rather than R36S incompatibilities: LLVM/SPIR-V translator packages must use the same major version, Mesa 27 requires Meson >= 1.4, and the Debian Buster ARM64 sysroot must be extracted as foreign-architecture packages rather than executed under QEMU. The CI workflow now aligns LLVM 20 + SPIR-V Translator 20, installs Meson >= 1.4 in an isolated Python virtual environment, and assembles a Buster ARM64 sysroot without emulating the target userspace.
