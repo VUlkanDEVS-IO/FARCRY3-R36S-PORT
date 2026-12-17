@@ -17,6 +17,7 @@ typedef void (*PFN_SDL_Vulkan_UnloadLibrary)(void);
 typedef const char * const *(*PFN_SDL_Vulkan_GetInstanceExtensions)(uint32_t *);
 typedef bool (*PFN_SDL_Vulkan_CreateSurface)(SDL_Window *, VkInstance, const VkAllocationCallbacks *, VkSurfaceKHR *);
 typedef const char *(*PFN_SDL_GetError)(void);
+typedef const char *(*PFN_SDL_GetCurrentVideoDriver)(void);
 
 #define SDL_INIT_VIDEO 0x00000020u
 #define SDL_WINDOW_VULKAN UINT64_C(0x0000000010000000)
@@ -39,11 +40,13 @@ int main(void){
  PFN_SDL_Vulkan_LoadLibrary SDL_Vulkan_LoadLibrary=NULL; PFN_SDL_Vulkan_UnloadLibrary SDL_Vulkan_UnloadLibrary=NULL;
  PFN_SDL_Vulkan_GetInstanceExtensions SDL_Vulkan_GetInstanceExtensions=NULL;
  PFN_SDL_Vulkan_CreateSurface SDL_Vulkan_CreateSurface=NULL;
- PFN_SDL_GetError SDL_GetError=NULL;
+ PFN_SDL_GetError SDL_GetError=NULL; PFN_SDL_GetCurrentVideoDriver SDL_GetCurrentVideoDriver=NULL;
  SDL_SYM(SDL_Init); SDL_SYM(SDL_Quit); SDL_SYM(SDL_CreateWindow); SDL_SYM(SDL_DestroyWindow);
  SDL_SYM(SDL_Vulkan_LoadLibrary); SDL_SYM(SDL_Vulkan_UnloadLibrary); SDL_SYM(SDL_Vulkan_GetInstanceExtensions);
- SDL_SYM(SDL_Vulkan_CreateSurface); SDL_SYM(SDL_GetError);
+ SDL_SYM(SDL_Vulkan_CreateSurface); SDL_SYM(SDL_GetError); SDL_SYM(SDL_GetCurrentVideoDriver);
+ setenv("SDL_VIDEODRIVER","kmsdrm",1);
  if(!SDL_Init(SDL_INIT_VIDEO)){fprintf(stderr,"FAIL SDL_Init: %s\n",SDL_GetError());return 2;}
+ printf("SDL video driver: %s\n",SDL_GetCurrentVideoDriver?SDL_GetCurrentVideoDriver():"unknown");
  if(!SDL_Vulkan_LoadLibrary(NULL)){fprintf(stderr,"FAIL SDL_Vulkan_LoadLibrary: %s\n",SDL_GetError());SDL_Quit();return 3;}
  SDL_Window *window=SDL_CreateWindow("DARKZzz Vulkan WSI 640x480",640,480,SDL_WINDOW_VULKAN);
  if(!window){fprintf(stderr,"FAIL SDL_CreateWindow: %s\n",SDL_GetError());SDL_Vulkan_UnloadLibrary();SDL_Quit();return 4;}
