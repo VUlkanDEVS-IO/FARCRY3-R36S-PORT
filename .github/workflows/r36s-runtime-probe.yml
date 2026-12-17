@@ -18,7 +18,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build xz-utils binutils file
-      - name: Download pinned-compatible AArch64 toolchain (GLIBC 2.27 baseline)
+      - name: Download AArch64 toolchain (GLIBC 2.27 baseline)
         run: |
           mkdir -p "$HOME/opt"
           curl --fail --location --retry 3 \
@@ -26,12 +26,13 @@ jobs:
             -o "$RUNNER_TEMP/aarch64-toolchain.tar.xz"
           tar -xJf "$RUNNER_TEMP/aarch64-toolchain.tar.xz" -C "$HOME/opt"
           test -x "$HOME/opt/x-tools/aarch64-rpi3-linux-gnu/bin/aarch64-rpi3-linux-gnu-g++"
+          test -f "$HOME/opt/x-tools/aarch64-rpi3-linux-gnu.toolchain.cmake"
           "$HOME/opt/x-tools/aarch64-rpi3-linux-gnu/bin/aarch64-rpi3-linux-gnu-g++" --version
       - name: Build ARM64 probes with legacy-compatible toolchain
         run: |
           export PATH="$HOME/opt/x-tools/aarch64-rpi3-linux-gnu/bin:$PATH"
           cmake -S . -B out/r36s-runtime -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$HOME/opt/x-tools/aarch64-rpi3-linux-gnu/aarch64-rpi3-linux-gnu.toolchain.cmake" \
+            -DCMAKE_TOOLCHAIN_FILE="$HOME/opt/x-tools/aarch64-rpi3-linux-gnu.toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=aarch64-rpi3-linux-gnu-gcc \
             -DCMAKE_CXX_COMPILER=aarch64-rpi3-linux-gnu-g++
