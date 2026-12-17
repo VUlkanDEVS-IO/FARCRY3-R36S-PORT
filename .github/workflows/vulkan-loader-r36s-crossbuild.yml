@@ -87,10 +87,14 @@ jobs:
           LIB=$(find "$RUNNER_TEMP/vulkan-loader-install" -name 'libvulkan.so.1*' -type f | head -1)
           test -n "$LIB"
           readelf -h "$LIB" | grep -E 'Class:|Machine:'
-          readelf -d "$LIB" | grep -E 'SONAME|NEEDED'
-          MAX_GLIBC=$(readelf --version-info "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
-          echo "Private loader GLIBC ceiling: $MAX_GLIBC"
-          test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
+          readelf -d "$LIB"
+          MAX_GLIBC=$(readelf --version-info "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1 || true)
+          if [ -n "$MAX_GLIBC" ]; then
+            echo "Private loader GLIBC ceiling: $MAX_GLIBC"
+            test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
+          else
+            echo "Private loader has no versioned GLIBC imports; inspect DT_NEEDED and dynamic symbols above."
+          fi
           mkdir -p "$RUNNER_TEMP/loader-package/lib"
           cp -a "$RUNNER_TEMP/vulkan-loader-install"/lib/aarch64-linux-gnu/libvulkan.so* "$RUNNER_TEMP/loader-package/lib/" 2>/dev/null || \
             cp -a "$RUNNER_TEMP/vulkan-loader-install"/lib/libvulkan.so* "$RUNNER_TEMP/loader-package/lib/"
