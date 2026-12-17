@@ -184,3 +184,8 @@ The ArkOS kernel is `4.4.189`; atomic support in this vendor kernel has not yet 
 ### Private loader cross-link correction
 
 The first private Vulkan loader cross-build produced a valid AArch64 `libvulkan.so.1.3.290`, but its GLIBC symbol ceiling was `GLIBC_2.38`, so it was correctly rejected for ArkOS. The cause is the host AArch64 GCC runtime being pulled into the shared library. The cross-build now requests static libgcc to avoid importing the host runtime; the next CI run must still pass the explicit GLIBC <= 2.28 check before the loader is accepted.
+
+
+### PanVK upstream release pin and GLIBC compatibility
+
+The upstream PanVK r11 release (v1.7.0, 2026-12-16) includes a Linux/GLIBC ARM64 package and lists Mali-G31 in its Bifrost support table, but its published Linux build guidance uses a Debian 11 GLIBC 2.31 root filesystem. The R36S has GLIBC 2.30, so the prebuilt release is not assumed compatible. The CI source build is pinned to release commit `f43437501d8cd8c0733327adaf87d818d86ce64b` and cross-built against an older GLIBC 2.28 sysroot; any binary is accepted only if its actual ELF GLIBC symbol ceiling is <= 2.28.
