@@ -22,8 +22,9 @@ Clang cross-target.
    no R36S.
 2. Target Linux AArch64: compilar SDK, runtime e código gerado com Clang
    cross-target, usando sysroot real do ArkOS.
-3. Target runtime: ELF AArch64 com requisito GLIBC <= 2.30 e dependências
-   resolvidas no próprio aparelho.
+3. Target runtime: ELF AArch64. O alvo preferencial é GLIBC <= 2.30; se uma
+   dependência exigir versão maior, usar o runtime privado em
+   `/opt/glibc-2.42`, sem substituir a GLIBC global.
 
 O submódulo upstream contém a fonte e os manifests, mas não contém o XEX,
 os arquivos de dados nem o diretório `app/generated/`. Sem os dados locais
@@ -44,37 +45,99 @@ Vulkan e não prova compatibilidade do plugin Xenos.
 
 ### Auditoria real do R36S (17/12/2026)
 
-Consulta executada no próprio ArkOS via SSH USB OTG, com saída confirmada:
+Consultas executadas no próprio ArkOS via SSH USB OTG, com saída confirmada:
 
-- `uname -m`: `aarch64`.
-- `getconf GNU_LIBC_VERSION`: `glibc 2.30`.
-- `vulkaninfo`: não encontrado no PATH.
-- `/usr/share/vulkan/icd.d`: não existe.
-- `/usr/include/vulkan`: não existe.
-- `/usr/lib/aarch64-linux-gnu/libvulkan.so.1` existe e aponta para
-  `libvulkan.so.1.1.114`.
+- Kernel: `Linux r36s 4.4.189`, arquitetura `aarch64`.
+- GLIBC do sistema: `2.30`.
+- `/dev/mali0` existe; o uevent aponta para o driver de plataforma
+  `/sys/bus/platform/drivers/mali`.
+- O uevent do dispositivo informa `arm,malit602` e fallback `arm,mali-midgard`;
+  a identificação exata da GPU deve ser confirmada pelo probe/runtime, não
+  somente pelo nome de compatibilidade no DT.
+- `/dev/dri/card0` e `/dev/dri/renderD128` existem.
+- `libgbm.so.1` e `libdrm.so.2` estão disponíveis pelo linker cache.
+- O loader Vulkan do sistema é `libvulkan.so.1.1.114`; não há
+  `vulkaninfo` no PATH, `/usr/share/vulkan/icd.d` nem
+  `/usr/include/vulkan` nos caminhos consultados.
+- A biblioteca de sistema é o driver Mali Bifrost G31 `rxp0`, não o ICD
+  Vulkan MaliSX2.
+- `/opt/glibc-2.42` existe, mas a existência do diretório não confirma ainda
+  que o loader privado possa executar o runtime do port.
 
-**Conclusão:** o sistema tem apenas o loader Vulkan visível nesta auditoria;
-nenhum manifest ICD ou headers foi encontrado nos caminhos consultados.
-Não há prova de driver Vulkan Mali-G31 funcional, nem enumeração de GPU,
-criação de VkDevice ou swapchain. Portanto, o backend Xenos Vulkan permanece
-bloqueado até identificar/instalar uma pilha de driver compatível com o
-kernel 4.4.189 e validar um probe Vulkan completo. Não tratar SDL3/GLES como
-fallback automático do renderer Xenos.
+**Conclusão inicial:** o kernel tem o driver proprietário Arm Mali/kbase,
+e o userspace tem DRM/GBM; o loader Vulkan isolado não fornece um ICD.
+O backend Xenos Vulkan ficou inicialmente bloqueado, mas uma opção adicional
+foi encontrada: empacotar um ICD Vulkan MaliSX2 privado por processo.
 
-Antes de compilar/instalar o jogo, executar no R36S um probe Vulkan real:
-- criar VkInstance;
-- enumerar VkPhysicalDevice;
-- registrar nome, API version, driver e extensões;
-- consultar features e limites exigidos pelo renderer;
-- criar VkDevice e uma fila gráfica;
-- criar superfície/swapchain compatível com a sessão KMS/SDL do aparelho,
-  se o backend usar apresentação via superfície.
+### Candidato real: MaliSX2 0.7.1
 
-A existência de `libvulkan.so` sozinha não é evidência de ICD utilizável.
-Se Vulkan não funcionar, o caminho Xenos atual fica bloqueado; GLES não é
-um substituto automático. Será necessário portar um backend Xenos para GLES
-ou disponibilizar uma pilha Vulkan funcional compatível com o kernel ArkOS.
+O projeto oficial `bmdhacks/malisx2` publica um tarball Linux ARM64
+`malisx2-0.7.1-aarch64.tar.gz`, publicado em 14/12/2026:
+
+- URL:
+  `https://github.com/bmdhacks/malisx2/releases/download/v0.7.1/malisx2-0.7.1-aarch64.tar.gz`
+- Tamanho: 5,498,101 bytes (aprox. 5,3 MiB).
+- SHA-256 oficial:
+  `1d1aca39b50db6d6baa563016a1d5ee85363a6bdee76f1adfbb792deb04efa26`.
+- O tarball contém `libvulkan_malisx2.so` (15,723,032 bytes),
+  `malisx2_icd.aarch64.json`, `MANIFEST.json` e
+  `run-with-malisx2.sh`.
+- O release declara suporte a Mali-G31 e informa que 0.7.1 passou a fazer
+  fallback para a chamada de alocação antiga quando o kernel Mali não possui
+  a chamada nova. O README declara suporte ao driver de kernel Arm kbase e
+  não cobre Panfrost/Panthor.
+- O pacote Linux exige GLIBC >= 2.34, libdrm e libgbm. O R36S tem GLIBC 2.30,
+  mas libdrm/libgbm já estão presentes e foi encontrado o diretório
+  `/opt/glibc-2.42`; falta verificar o arquivo de loader e executar o pacote
+  usando esse runtime privado.
+- O script oficial `run-with-malisx2.sh` configura
+  `VK_DRIVER_FILES` e `VK_ICD_FILENAMES` só para o processo chamado,
+  criando manifest alternativo em `/tmp` quando necessário. Não substitui
+  bibliotecas do sistema nem modifica o loader global.
+
+**Limitação crítica:** o README do próprio MaliSX2 diz que o driver foi
+desenvolvido primeiro para ARMSX2 e implementa apenas as entradas Vulkan
+usadas por esse emulador; outras entradas podem registrar erro e falhar.
+Portanto, suporte à GPU + criação de VkInstance não garante que o renderer
+Xenos do Far Cry 3 tenha a cobertura de API necessária. É obrigatório testar
+as extensões, features, criação do dispositivo, comandos e apresentação que
+o plugin Xenos realmente usa.
+
+### Estratégia do instalador DARKZzz (ainda não integrada)
+
+O mecanismo mais seguro é um bootstrap privado, não um instalador de sistema:
+
+1. Mostrar o banner DARKZzz no terminal.
+2. Criar diretório exclusivo em `/tmp/darkzzz-fc3-<pid>`.
+3. Baixar o tarball oficial de 5,5 MB, validar o SHA-256 fixo e rejeitar
+   arquivos inválidos.
+4. Extrair com validação de caminhos e usar o ICD MaliSX2 somente no processo
+   do jogo. Se necessário, iniciar o runtime com o loader privado
+   `/opt/glibc-2.42` e seu library path, nunca substituir `/lib` ou
+   `/usr/lib`.
+5. Antes do jogo, verificar `/dev/mali0`, `libdrm`, `libgbm`, a versão
+   GLIBC e a identificação GPU. Em caso de incompatibilidade, parar com
+   mensagem/log claro; não tentar GLES automaticamente.
+6. Executar probe Vulkan e validar `VkInstance`, GPU, extensões/features,
+   `VkDevice`, fila gráfica e a superfície/swapchain de apresentação que
+   o Xenos usa.
+7. Ao sair, aguardar o processo e apagar o diretório temporário com `trap`.
+   O cache de shaders/pipelines e saves deve permanecer no diretório de dados
+   do port, nunca em `/tmp`.
+
+O instalador deve poder ser desativado e não deve atualizar o kernel, instalar
+pacotes via apt, alterar symlinks globais ou sobrescrever o Mali GLES do
+ArkOS. A primeira implementação deverá ser um teste de compatibilidade
+separado; só ativar no launcher principal depois de passar o probe Vulkan
+real no R36S e um teste do renderer Xenos.
+
+### Prova de execução ainda pendente
+
+O arquivo de release foi baixado no PC e o SHA-256 conferido; o conteúdo do
+tarball e o script do fornecedor foram inspecionados. A cópia temporária para
+`/tmp` do R36S e o comando `run-with-malisx2.sh --check` estão aguardando
+aprovação no Desktop Commander. Portanto, ainda não declarar que o MaliSX2
+inicializa Vulkan no nosso aparelho.
 
 ## Estado do boot upstream
 
@@ -98,8 +161,13 @@ todas as bibliotecas de destino (SDL3, Vulkan, DRM e áudio).
 - [x] Confirmar que o SDK contém target Linux ARM64.
 - [x] Corrigir toolchain para a exigência Clang do SDK.
 - [x] Fixar a compilação para exigir sysroot explícito.
-- [x] Auditar loader/ICD/headers Vulkan visíveis no R36S; driver ainda não validado.
+- [x] Auditar loader, driver Mali kbase, dispositivos DRM e bibliotecas GBM/DRM.
+- [x] Encontrar um ICD Mali-G31 que anuncia suporte para kernels Mali antigos.
+- [x] Baixar no PC e conferir o SHA-256 oficial do tarball MaliSX2 0.7.1.
+- [ ] Executar o instalador temporário MaliSX2 e `--check` no R36S.
+- [ ] Validar GLIBC 2.42 privado e carregamento do ICD.
 - [ ] Executar probe Vulkan no R36S e validar dispositivo/fila/superfície.
+- [ ] Confirmar se o subset Vulkan de MaliSX2 cobre o renderer Xenos.
 - [ ] Automatizar build host do SDK/codegen sem incluir dados do jogo no Git.
 - [ ] Cross-build AArch64 do executável completo com sysroot ArkOS.
 - [ ] Resolver o bloqueio de dados/patch no boot Linux e validar serviços de thread.
