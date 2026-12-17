@@ -33,12 +33,13 @@ int main(void) {
     ie=calloc(iec?iec:1,sizeof(*ie)); if(ie) EnumInstanceExt(NULL,&iec,ie);
   }
   printf("Instance extensions: %u\n",iec);
-  const char *wsi[]={"VK_KHR_surface","VK_KHR_display","VK_KHR_xcb_surface","VK_KHR_wayland_surface"};
-  const char *enabled[2]; uint32_t enabledCount=0;
-  for(unsigned i=0;i<4;i++) result(wsi[i],ie&&has_ext(ie,iec,wsi[i]));
+  const char *wsi[]={"VK_KHR_surface","VK_KHR_display","VK_KHR_xcb_surface","VK_KHR_wayland_surface","VK_KHR_get_physical_device_properties2"};
+  const char *enabled[3]; uint32_t enabledCount=0;
+  for(unsigned i=0;i<5;i++) result(wsi[i],ie&&has_ext(ie,iec,wsi[i]));
   if(ie&&has_ext(ie,iec,VK_KHR_SURFACE_EXTENSION_NAME)) enabled[enabledCount++]=VK_KHR_SURFACE_EXTENSION_NAME;
   int hasDisplay=ie&&has_ext(ie,iec,VK_KHR_DISPLAY_EXTENSION_NAME);
   if(hasDisplay) enabled[enabledCount++]=VK_KHR_DISPLAY_EXTENSION_NAME;
+  if(ie&&has_ext(ie,iec,VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME)) enabled[enabledCount++]=VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME;
   VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="DARKZzz Vulkan Probe",.applicationVersion=1,.pEngineName="standalone-probe",.engineVersion=1,.apiVersion=VK_API_VERSION_1_0};
   VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app,.enabledExtensionCount=enabledCount,.ppEnabledExtensionNames=enabled};
   VkInstance instance=VK_NULL_HANDLE;
