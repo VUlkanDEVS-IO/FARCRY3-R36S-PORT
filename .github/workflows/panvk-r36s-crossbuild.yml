@@ -18,7 +18,7 @@ jobs:
           sudo /tmp/llvm.sh 20
           sudo apt-get update
           sudo apt-get install -y meson ninja-build glslang-tools pkg-config python3-mako python3-packaging python3-yaml python3-venv \
-            llvm-20-dev libclang-20-dev clang-20 libclc-20-dev libllvmspirvlib-20-dev lld-20 gcc-aarch64-linux-gnu
+            llvm-20-dev libclang-20-dev clang-20 libclc-20-dev libllvmspirvlib-20-dev lld-20 gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
           sudo ln -sf /usr/bin/llvm-config-20 /usr/local/bin/llvm-config
           sudo ln -sf /usr/bin/ld.lld-20 /usr/local/bin/ld.lld
           python3 -m venv "$RUNNER_TEMP/meson-venv"
@@ -36,7 +36,7 @@ jobs:
             printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
             apt-get update
             mkdir -p /tmp/arm64-debs && cd /tmp/arm64-debs
-            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libstdc++6:arm64
+            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libstdc++6:arm64 libstdc++-8-dev:arm64
             for pkg in ./*.deb; do dpkg-deb -x "$pkg" /sysroot; done
             mkdir -p /sysroot/usr/lib/aarch64-linux-gnu
             ln -sf ../../../lib/aarch64-linux-gnu/libm.so.6 /sysroot/usr/lib/aarch64-linux-gnu/libm.so
@@ -62,7 +62,7 @@ jobs:
           cat > "$RUNNER_TEMP/aarch64-buster.ini" <<EOF
           [binaries]
           c = ['clang-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr']
-          cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr']
+          cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/c++/8', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/aarch64-linux-gnu/c++/8', '-I$RUNNER_TEMP/r36s-sysroot/usr/include/c++/8/backward']
           c_ld = 'lld'
           cpp_ld = 'lld'
           ar = 'llvm-ar-20'
@@ -71,7 +71,7 @@ jobs:
 
           [built-in options]
           c_link_args = ['-static-libgcc', '-L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu', '-L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu', '-Wl,--no-as-needed', '-l:libdl.so.2', '-l:libpthread.so.0']
-          cpp_link_args = ['-static-libgcc', '-L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu', '-L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu', '-Wl,--no-as-needed', '-l:libdl.so.2', '-l:libpthread.so.0']
+          cpp_link_args = ['-static-libgcc', '-L$RUNNER_TEMP/r36s-sysroot/usr/lib/gcc/aarch64-linux-gnu/8', '-L$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu', '-L$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu', '-Wl,--no-as-needed', '-l:libdl.so.2', '-l:libpthread.so.0']
 
           [properties]
           sys_root = '$RUNNER_TEMP/r36s-sysroot'
