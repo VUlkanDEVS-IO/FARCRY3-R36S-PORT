@@ -56,6 +56,10 @@ jobs:
           strip = 'llvm-strip-20'
           pkg-config = 'pkg-config'
 
+          [built-in options]
+          c_link_args = ['-static-libgcc']
+          cpp_link_args = ['-static-libgcc']
+
           [properties]
           sys_root = '$RUNNER_TEMP/r36s-sysroot'
           pkg_config_libdir = ['$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu/pkgconfig', '$RUNNER_TEMP/r36s-sysroot/usr/share/pkgconfig']
