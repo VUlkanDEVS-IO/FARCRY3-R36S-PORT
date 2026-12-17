@@ -1,0 +1,26 @@
+name: ArkOS launcher validation
+
+on:
+  push:
+    branches:
+      - feature/arkos-launcher-package
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate-launcher:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate POSIX shell syntax
+        run: sh -n farcry3.sh
+      - name: Validate package layout
+        run: |
+          test -f farcry3/README.md
+          test -f farcry3/config/r36s.ini
+          grep -q -- '--game-dir' farcry3.sh
+          grep -q -- '--config' farcry3.sh
+          grep -q 'default.xex' farcry3.sh
+      - name: Verify launcher executable mode
+        run: test "$(git ls-tree HEAD farcry3.sh | awk '{print $1}')" = "100755"
