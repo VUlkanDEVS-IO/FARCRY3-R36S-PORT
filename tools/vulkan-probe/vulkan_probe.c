@@ -45,14 +45,6 @@ int main(void) {
   VkResult vr=vkCreateInstance(&ci,NULL,&instance);
   printf("vkCreateInstance: %d\n",vr);
   if (vr!=VK_SUCCESS) return 13;
-  if(ie&&has_ext(ie,iec,VK_KHR_DISPLAY_EXTENSION_NAME)){
-    PFN_vkGetPhysicalDeviceDisplayPropertiesKHR GetDisplays=(PFN_vkGetPhysicalDeviceDisplayPropertiesKHR)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceDisplayPropertiesKHR");
-    if(GetDisplays){
-      uint32_t dc=0; VkResult dvr=GetDisplays(VK_NULL_HANDLE,&dc,NULL);
-      printf("Display query pre-device: %d (display count=%u)\n",dvr,dc);
-    }
-  }
-  free(ie);
   PFN_vkDestroyInstance DestroyInstance=(PFN_vkDestroyInstance)vkGetInstanceProcAddr(instance,"vkDestroyInstance");
   PFN_vkEnumeratePhysicalDevices EnumPhysical=(PFN_vkEnumeratePhysicalDevices)vkGetInstanceProcAddr(instance,"vkEnumeratePhysicalDevices");
   PFN_vkGetPhysicalDeviceProperties GetProps=(PFN_vkGetPhysicalDeviceProperties)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceProperties");
