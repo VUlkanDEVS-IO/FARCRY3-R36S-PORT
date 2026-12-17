@@ -29,7 +29,8 @@ jobs:
               apt-get install -y --no-install-recommends gcc libc6-dev make
               gcc -O2 -Wall -Wextra -I/vkheaders/include /src/tools/vulkan-probe/vulkan_probe.c -o /src/vulkan-probe-r36s -ldl
               gcc -O2 -Wall -Wextra -I/vkheaders/include /src/tools/vulkan-probe/sdl_kmsdrm_vulkan_probe.c -o /src/sdl-kmsdrm-vulkan-probe-r36s -ldl
-              for bin in /src/vulkan-probe-r36s /src/sdl-kmsdrm-vulkan-probe-r36s; do
+              gcc -O2 -Wall -Wextra -I/vkheaders/include /src/tools/vulkan-probe/vulkan_display_present_probe.c -o /src/vulkan-display-present-probe-r36s -ldl
+              for bin in /src/vulkan-probe-r36s /src/sdl-kmsdrm-vulkan-probe-r36s /src/vulkan-display-present-probe-r36s; do
                 echo "ABI ceiling for $bin:"
                 readelf --version-info "$bin" | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1
                 chmod 755 "$bin"
@@ -39,7 +40,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils
-          for BIN in vulkan-probe-r36s sdl-kmsdrm-vulkan-probe-r36s; do
+          for BIN in vulkan-probe-r36s sdl-kmsdrm-vulkan-probe-r36s vulkan-display-present-probe-r36s; do
             MAX_GLIBC=$(readelf --version-info "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
             echo "$BIN GLIBC ceiling: $MAX_GLIBC"
             test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
@@ -50,3 +51,4 @@ jobs:
           path: |
             vulkan-probe-r36s
             sdl-kmsdrm-vulkan-probe-r36s
+            vulkan-display-present-probe-r36s
