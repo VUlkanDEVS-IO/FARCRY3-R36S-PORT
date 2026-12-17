@@ -172,3 +172,35 @@ todas as bibliotecas de destino (SDL3, Vulkan, DRM e áudio).
 - [ ] Cross-build AArch64 do executável completo com sysroot ArkOS.
 - [ ] Resolver o bloqueio de dados/patch no boot Linux e validar serviços de thread.
 - [ ] Testar boot, áudio, input, streaming de mundo e gameplay no R36S.
+
+
+### Integração da superfície no fc3-nx
+
+Leitura dos fontes do commit upstream fixado:
+
+- `sdk/include/rex/ui/vulkan/api.h` define, em GNU/Linux,
+  `VK_USE_PLATFORM_XCB_KHR` e `VK_USE_PLATFORM_WAYLAND_KHR`.
+- `sdk/src/ui/vulkan/vulkan_instance.cpp` só solicita
+  `VK_KHR_xcb_surface` e `VK_KHR_wayland_surface` nas builds Linux.
+- `sdk/src/ui/vulkan/vulkan_presenter.cpp` cria superfícies com
+  `vkCreateXcbSurfaceKHR` ou `vkCreateWaylandSurfaceKHR`; não há ramo
+  `VK_KHR_display`/DRM/KMS identificado.
+- `sdk/src/ui/window_sdl.cpp` constrói `XcbWindowSurface` ou
+  `WaylandSurface` a partir das propriedades da janela SDL.
+
+O launcher ArkOS seleciona `SDL_VIDEODRIVER=kmsdrm`, não X11 nem Wayland.
+Assim, mesmo que MaliSX2 inicialize e enumere a Mali-G31, a aplicação Linux
+atual não tem uma ponte de superfície para o display KMS/DRM. O próximo
+trabalho no SDK será implementar uma superfície Linux DRM/display (usando
+`VK_KHR_display` que o MaliSX2 oferece no seu WSI Linux), ou uma solução
+alternativa de janela leve e comprovada. Não adicionar Xorg como dependência
+sem avaliar memória/latência no RK3326.
+
+### Cobertura Vulkan do MaliSX2
+
+O README oficial de `bmdhacks/malisx2` informa que o projeto foi desenhado
+primeiro para ARMSX2 e implementa as entradas Vulkan usadas por esse
+emulador; entradas não implementadas registram e falham. Logo, o driver não
+é comprovadamente um ICD Vulkan universal para o Xenos do ReXGlue. A
+compatibilidade de API precisa ser comparada com as funções e extensões
+efetivamente requisitadas pelo Xenos antes de ativá-lo para o jogo.
