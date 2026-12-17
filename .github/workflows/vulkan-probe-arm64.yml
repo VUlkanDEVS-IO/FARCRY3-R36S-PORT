@@ -28,17 +28,25 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends gcc libc6-dev make
               gcc -O2 -Wall -Wextra -I/vkheaders/include /src/tools/vulkan-probe/vulkan_probe.c -o /src/vulkan-probe-r36s -ldl
-              readelf --version-info /src/vulkan-probe-r36s | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1
-              chmod 755 /src/vulkan-probe-r36s
+              gcc -O2 -Wall -Wextra -I/vkheaders/include /src/tools/vulkan-probe/sdl_kmsdrm_vulkan_probe.c -o /src/sdl-kmsdrm-vulkan-probe-r36s -ldl
+              for bin in /src/vulkan-probe-r36s /src/sdl-kmsdrm-vulkan-probe-r36s; do
+                echo "ABI ceiling for $bin:"
+                readelf --version-info "$bin" | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1
+                chmod 755 "$bin"
+              done
             '
       - name: Verify ABI ceiling
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils
-          MAX_GLIBC=$(readelf --version-info vulkan-probe-r36s | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
-          echo "Probe GLIBC ceiling: $MAX_GLIBC"
-          test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
+          for BIN in vulkan-probe-r36s sdl-kmsdrm-vulkan-probe-r36s; do
+            MAX_GLIBC=$(readelf --version-info "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+            echo "$BIN GLIBC ceiling: $MAX_GLIBC"
+            test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: darkzzz-vulkan-probe-r36s-arm64
-          path: vulkan-probe-r36s
+          path: |
+            vulkan-probe-r36s
+            sdl-kmsdrm-vulkan-probe-r36s
