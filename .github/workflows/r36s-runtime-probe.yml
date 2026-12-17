@@ -1,0 +1,39 @@
+name: R36S runtime graphics probe
+
+on:
+  push:
+    branches: [ "main", "r36s/**" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AArch64 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu
+      - name: Configure Cortex-A35 target
+        run: |
+          cmake -S . -B out/r36s-runtime -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/r36s-linux-aarch64.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+      - name: Build native diagnostics
+        run: cmake --build out/r36s-runtime --verbose
+      - name: Verify ARM64 and runtime ABI
+        run: |
+          file out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe
+          aarch64-linux-gnu-readelf -h out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe | grep -E 'Class:|Machine:'
+          aarch64-linux-gnu-readelf --version-info out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe | grep -o 'GLIBC_[0-9.]*' | sort -Vu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r36s-runtime-graphics-probe-arm64
+          path: |
+            out/r36s-runtime/platform/r36s/r36s_probe
+            out/r36s-runtime/platform/r36s/r36s_sdl3_gl_probe
+          if-no-files-found: error
