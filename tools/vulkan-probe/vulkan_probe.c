@@ -195,13 +195,13 @@ int main(void) {
     result("graphics queue",graphics); result("compute queue",compute); result("combined graphics+compute queue",combined);
     int xenosGpu=(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3 &&
                   f.vertexPipelineStoresAndAtomics && f.fragmentStoresAndAtomics &&
-                  f.fillModeNonSolid && combined);
+                  combined);
     if(xenosGpu) xenosCoreCompatible=1;
     if(!graphics || !compute || !combined || !f.vertexPipelineStoresAndAtomics ||
-       !f.fragmentStoresAndAtomics || !f.fillModeNonSolid) overall=1;
+       !f.fragmentStoresAndAtomics) overall=1;
     if(combined){
       float priority=1.0f; VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
-      VkPhysicalDeviceFeatures enabledCore={.vertexPipelineStoresAndAtomics=VK_TRUE,.fragmentStoresAndAtomics=VK_TRUE,.fillModeNonSolid=VK_TRUE};
+      VkPhysicalDeviceFeatures enabledCore={.vertexPipelineStoresAndAtomics=VK_TRUE,.fragmentStoresAndAtomics=VK_TRUE,.fillModeNonSolid=f.fillModeNonSolid?VK_TRUE:VK_FALSE};
       VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi,.pEnabledFeatures=&enabledCore};
       VkDevice dev=VK_NULL_HANDLE; VkResult dr=CreateDevice(gpus[d],&di,NULL,&dev);
       printf("vkCreateDevice (Xenos required core features enabled): %d\n",dr);
