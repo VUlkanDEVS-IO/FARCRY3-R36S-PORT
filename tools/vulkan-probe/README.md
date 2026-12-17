@@ -54,8 +54,8 @@ Run it only when EmulationStation has been cleanly stopped, because KMSDRM/VK_KH
 - Device extension inventory, including dynamic rendering, synchronization2, swapchain, fragment interlock, robustness2, custom border color, and extended dynamic state 3.
 - Vulkan 1.2/1.3 and extension feature structs where supported.
 - Graphics/compute queue families.
-- Successful `vkCreateDevice` with Xenos-required core features enabled: vertex pipeline stores/atomics, fragment stores/atomics and non-solid fill.
-- A combined graphics+compute queue family, required by the Xenos GPU emulation path.
+- Successful `vkCreateDevice` with Xenos-required core features enabled: vertex pipeline stores/atomics and fragment stores/atomics. Non-solid fill is enabled only if supported; ReXGlue has a solid-fill fallback.
+- A combined graphics+compute queue family, required by the Xenos GPU emulation path. Geometry shader, sample-rate shading and non-solid fill are reported as optional/fallback features.
 - Explicit `XENOS_CORE_COMPATIBLE=YES/NO` verdict, including the Vulkan 1.3 loader/device API ceiling.
 - `VK_KHR_display` display/plane/mode enumeration, including actual display resolution and available modes.
 
