@@ -63,9 +63,13 @@ O pacote Linux ARM64 foi transferido para `/tmp/darkzzz-malisx2`, com SHA-256 co
 
 Investigar `JimVulkan/mali-panvk`, que oferece uma variante Linux/GLIBC para Mali sobre kbase, além da variante Android. O README lista G31 como suportada na família Bifrost, mas os dispositivos Bifrost testados explicitamente são G76/G72/G52; G31 não está entre os testes publicados. A variante Linux/GLIBC deve ser compilada com sysroot compatível com GLIBC 2.30, se a base Mesa e as dependências permitirem.
 
-Não presumir que a versão Linux tem WSI DRM funcional. Confirmar no código e com probe. Também não presumir que qualquer ICD Mesa implementa todos os recursos Vulkan exigidos pelo Xenos.
+O script `build-glibc.sh` dessa variante configura explicitamente `-Dplatforms=x11,wayland`, com GBM/EGL/GL desabilitados; portanto, o pacote produzido não oferece automaticamente uma superfície KMS/DRM para o SDL KMSDRM do ArkOS. A integração existente de kbase foi reconstruída a partir do tráfego de drivers vendor modernos e não foi validada no kbase do kernel 4.4.189 do R36S. O caminho de build GLIBC é promissor para ABI 2.30, mas exige duas verificações separadas: compatibilidade dos ioctls/UAPI com o kbase antigo e WSI X11/Wayland (ou implementação DRM própria). Não presumir que a versão Linux tem WSI DRM funcional. Também não presumir que qualquer ICD Mesa implementa todos os recursos Vulkan exigidos pelo Xenos.
 
 MaliSX2 pode continuar como experimento separado, mas seu próprio escopo é focado no conjunto Vulkan usado por ARMSX2. A cobertura do renderer Xenos precisa ser comparada antes de qualquer uso.
+
+### Risco adicional do PanVK kbase
+
+O arquivo `src/panfrost/lib/kmod/kbase_kmod.c` do PanVK descreve uma implementação própria do protocolo ioctl kbase, cujas estruturas e semânticas foram recuperadas por observação de um driver vendor. Isso não prova compatibilidade com a ABI kbase antiga do ArkOS. O README do projeto confirma build Linux/GLIBC para ARM64, mas o script limita a plataforma de janela a X11/Wayland. Assim, PanVK é um candidato de pesquisa, não um driver instalável pronto para este R36S.
 
 ### B. Backend Xenos OpenGL ES (plano alternativo)
 
@@ -77,11 +81,11 @@ D3D12 é Windows-only no SDK e não deve ser alvo de build no ArkOS. Wine/vkd3d 
 
 ## Plano de testes — gates obrigatórios
 
-1. **Driver/ABI:** compilar ou obter ICD ARM64 que carregue com GLIBC 2.30, sem substituir bibliotecas globais.
+1. **Driver/ABI:** compilar ou obter ICD ARM64 que carregue com GLIBC 2.30, sem substituir bibliotecas globais; validar especificamente os ioctls kbase do kernel 4.4.189.
 2. **Loader:** validar loader Vulkan compatível com a versão de API e o ICD em diretório privado.
 3. **Probe Vulkan:** executar `vkCreateInstance`, enumerar extensões, GPU física, propriedades, features, `vkCreateDevice` e fila gráfica/compute.
 4. **Cobertura Xenos:** confrontar features e extensões retornadas com as verificações do Xenos Vulkan (compute, storage atomics, formatos, sample-rate, interlock, dynamic rendering etc.). Falha em requisito obrigatório encerra a trilha daquele ICD.
-5. **WSI:** provar uma superfície/swapchain no modo de vídeo real do ArkOS. O teste deve confirmar aquisição, apresentação e restauração da tela. Não iniciar jogo durante este gate.
+5. **WSI:** provar uma superfície/swapchain no modo de vídeo real do ArkOS. O PanVK GLIBC atual configura X11/Wayland, não KMSDRM; se necessário, desenvolver/validar WSI DRM ou uma ponte de janela leve. O teste deve confirmar aquisição, apresentação e restauração da tela. Não iniciar jogo durante este gate.
 6. **Smoke test gráfico:** executar teste Vulkan simples de clear/triângulo fullscreen 640x480 em processo isolado.
 7. **Integração:** só então alterar o SDK para uma superfície DRM/display ou outro caminho de janela validado.
 8. **Runtime Far Cry 3:** depois dos gates gráficos, continuar os bloqueios independentes de codegen, dados do usuário, boot, threads e gameplay.
