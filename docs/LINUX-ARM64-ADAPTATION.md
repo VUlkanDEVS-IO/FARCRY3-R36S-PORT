@@ -204,3 +204,53 @@ emulador; entradas não implementadas registram e falham. Logo, o driver não
 é comprovadamente um ICD Vulkan universal para o Xenos do ReXGlue. A
 compatibilidade de API precisa ser comparada com as funções e extensões
 efetivamente requisitadas pelo Xenos antes de ativá-lo para o jogo.
+
+
+### Requisito adicional do loader Vulkan e nível de API
+
+O SDK ReXGlue define `VulkanDevice::kHighestUsedApiMinorVersion` como
+Vulkan 1.3 (`VK_MAKE_API_VERSION(0, 1, 3, 0)`) em
+`sdk/include/rex/ui/vulkan/device.h`. O loader ArkOS 1.1.114 não é adequado
+para chamadas Vulkan 1.2/1.3 e para o WSI layer moderno.
+
+A PR mesclada
+[ArkOS4Clone #528 — Vulkan loader 1.4.309](https://github.com/lcdyk0517/arkos4clone/pull/528)
+documenta um loader ARM64 compilado em GLIBC 2.30, com requisito de símbolo
+GLIBC_2.17 e sem dependência de libstdc++. Isso permite estudar o carregamento
+privado lado a lado com o runtime GLIBC 2.42, sem substituir o loader do SO.
+Para o instalador do port, buscar o loader como artefato fixado e validado
+por hash, manter em `/tmp` e exportar `LD_LIBRARY_PATH`/invocar o loader
+privado apenas para o processo do jogo. O asset binário ainda precisa ser
+obtido e a licença/redistribuição confirmada antes de incorporá-lo ao pacote.
+
+### Direção recomendada para a superfície Vulkan
+
+MaliSX2 no Linux declara WSI `VK_KHR_display` integrado ao próprio driver.
+A rota de baixo custo para o ArkOS é investigar uma superfície
+`DrmDisplaySurface` em ReXGlue que crie a apresentação com
+`vkCreateDisplayPlaneSurfaceKHR`, em vez de tentar iniciar X11/Wayland no
+RK3326. Essa mudança requer adicionar `VK_KHR_display` às extensões de
+instância, carregar as funções de enumeração de displays/modos/planes, criar
+o display surface e integrar o ciclo de vida com a janela SDL/KMS existente.
+Ainda é preciso decidir como adquirir o display/KMS sem conflito com
+EmulationStation e como restaurar o estado do display na saída.
+
+A ordem de validação recomendada agora é:
+
+1. Executar somente `run-with-malisx2.sh --check` no R36S, em diretório
+   temporário, e confirmar driverInfo/GPU detectada.
+2. Usar o loader Vulkan 1.4.309 privado e um probe próprio para
+   `VkInstance`, extensões, `VkPhysicalDevice`, `VkDevice` e fila.
+3. Provar `VK_KHR_display`, enumeração de display/plane, surface e swapchain
+   com o aparelho em KMS, ainda sem Far Cry 3.
+4. Implementar a superfície no SDK ReXGlue e testar um programa Vulkan
+   mínimo com janela fullscreen 640x480.
+5. Comparar a lista de comandos/extensões de que o Xenos realmente necessita
+   com a cobertura do MaliSX2; só então executar o renderer Xenos.
+6. Por último, integrar downloader/validação SHA/extração em `/tmp`/trap
+   cleanup no launcher DARKZzz.
+
+Não iniciar pela instalação global, troca do kernel ou backend Xenos GLES:
+há agora um caminho Vulkan experimental que é potencialmente mais barato,
+mas ainda tem três riscos mensuráveis — ABI/runtime, cobertura da API e WSI
+DRM/display.
