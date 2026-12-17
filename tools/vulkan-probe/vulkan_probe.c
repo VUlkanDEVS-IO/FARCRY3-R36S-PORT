@@ -216,6 +216,7 @@ int main(void) {
     free(q); free(exts);
   }
   free(gpus); free(ie); DestroyInstance(instance,NULL); dlclose(lib);
-  printf("\nPROBE_RESULT=%s\n",overall?"PARTIAL_FAIL":"PASS_CORE_VULKAN");
+  printf("\nXENOS_CORE_COMPATIBLE=%s\n",xenosCoreCompatible?"YES":"NO");
+  printf("PROBE_RESULT=%s\n",overall?"PARTIAL_FAIL":"PASS_CORE_VULKAN");
   return overall?30:0;
 }
