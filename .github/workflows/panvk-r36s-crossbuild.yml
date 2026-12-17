@@ -1,0 +1,99 @@
+name: PanVK kbase ARM64 GLIBC 2.28 investigation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/panvk-r36s-crossbuild.yml"
+      - "docs/GRAPHICS-BACKEND-DECISION.md"
+jobs:
+  cross-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM 21 and Mesa build tools
+        shell: bash
+        run: |
+          set -euxo pipefail
+          wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+          chmod +x /tmp/llvm.sh
+          sudo /tmp/llvm.sh 21
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build glslang-tools pkg-config python3-mako python3-packaging python3-yaml \
+            llvm-21-dev libclang-21-dev clang-21 libclc-21-dev libllvmspirvlib-21-dev lld-21
+          sudo ln -sf /usr/bin/llvm-config-21 /usr/local/bin/llvm-config
+      - name: Prepare Debian Buster ARM64 GLIBC 2.28 sysroot
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/r36s-sysroot"
+          docker run --rm --platform linux/arm64 \
+            -v "$RUNNER_TEMP/r36s-sysroot:/sysroot" \
+            debian:buster bash -lc '
+              set -eux
+              sed -i "s|deb.debian.org/debian|archive.debian.org/debian|g; s|security.debian.org/debian-security|archive.debian.org/debian-security|g" /etc/apt/sources.list
+              printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
+              apt-get update
+              apt-get install -y --no-install-recommends libc6-dev
+              cp -a /usr/include /sysroot/usr/
+              mkdir -p /sysroot/usr/lib /sysroot/lib
+              cp -a /usr/lib/aarch64-linux-gnu /sysroot/usr/lib/
+              cp -a /lib/aarch64-linux-gnu /sysroot/lib/
+              cp -a /usr/share/pkgconfig /sysroot/usr/share/ 2>/dev/null || true
+              /lib/aarch64-linux-gnu/libc.so.6 | head -1
+            '
+          test -f "$RUNNER_TEMP/r36s-sysroot/usr/include/stdio.h"
+          test -f "$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu/libc.so.6"
+      - name: Clone PanVK source
+        run: git clone --depth 1 https://github.com/JimVulkan/mali-panvk.git "$RUNNER_TEMP/mali-panvk"
+      - name: Configure cross toolchain
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/aarch64-buster.ini" <<EOF
+          [binaries]
+          c = ['clang-21', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
+          cpp = ['clang++-21', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
+          c_ld = 'ld.lld-21'
+          cpp_ld = 'ld.lld-21'
+          ar = 'llvm-ar-21'
+          strip = 'llvm-strip-21'
+          pkg-config = 'pkg-config'
+
+          [properties]
+          sys_root = '$RUNNER_TEMP/r36s-sysroot'
+          pkg_config_libdir = ['$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu/pkgconfig', '$RUNNER_TEMP/r36s-sysroot/usr/share/pkgconfig']
+
+          [host_machine]
+          system = 'linux'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+          EOF
+      - name: Build PanVK GLIBC driver for ARM64
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/mali-panvk"
+          # Keep the target free of X11/Wayland runtime dependencies; Mesa still builds the
+          # generic DRM/KMS display WSI on Linux when libdrm is available.
+          sed -i 's/-Dplatforms=x11,wayland/-Dplatforms=/' build-glibc.sh
+          MESON_ARGS="-Dplatforms=" ./build-glibc.sh "$RUNNER_TEMP/aarch64-buster.ini"
+          find dist -maxdepth 1 -type f -printf '%f %s bytes\n'
+          unzip -l dist/*.zip
+      - name: Verify GLIBC ABI and architecture
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/panvk-package"
+          unzip -q "$RUNNER_TEMP/mali-panvk"/dist/*.zip -d "$RUNNER_TEMP/panvk-package"
+          LIB=$(find "$RUNNER_TEMP/panvk-package" -name 'libvulkan_panfrost.so' -o -name 'libvulkan_panfrost-glibc-aarch64.so' | head -1)
+          test -n "$LIB"
+          file "$LIB"
+          readelf -h "$LIB" | grep -E 'Class:|Machine:'
+          MAX_GLIBC=$(readelf --version-info "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "PanVK GLIBC ceiling: $MAX_GLIBC"
+          test "$MAX_GLIBC" = "GLIBC_2.28" || test "$MAX_GLIBC" = "GLIBC_2.17" || test "$MAX_GLIBC" = "GLIBC_2.27"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panvk-r36s-glibc228-arm64
+          path: ${{ runner.temp }}/mali-panvk/dist/*.zip
+          if-no-files-found: error
