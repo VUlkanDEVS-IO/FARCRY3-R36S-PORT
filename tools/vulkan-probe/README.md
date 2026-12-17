@@ -54,12 +54,14 @@ Run it only when EmulationStation has been cleanly stopped, because KMSDRM/VK_KH
 - Device extension inventory, including dynamic rendering, synchronization2, swapchain, fragment interlock, robustness2, custom border color, and extended dynamic state 3.
 - Vulkan 1.2/1.3 and extension feature structs where supported.
 - Graphics/compute queue families.
-- Successful `vkCreateDevice` with a graphics queue and queue retrieval.
+- Successful `vkCreateDevice` with Xenos-required core features enabled: vertex pipeline stores/atomics, fragment stores/atomics and non-solid fill.
+- A combined graphics+compute queue family, required by the Xenos GPU emulation path.
+- Explicit `XENOS_CORE_COMPATIBLE=YES/NO` verdict, including the Vulkan 1.3 loader/device API ceiling.
 - `VK_KHR_display` display/plane/mode enumeration, including actual display resolution and available modes.
 
 ## What it does not establish
 
-- It does not prove that Xenos pipelines/shaders can be created.
+- It does not prove that Xenos pipelines/shaders can be created, nor that the device exposes every optional feature/format used by the renderer.
 - The first binary does not create a display surface or swapchain. The SDL3 KMSDRM binary creates a display surface and checks presentation support, but does not yet create a swapchain or present pixels.
 - It does not validate the old kbase ioctl ABI used by this kernel beyond whether the ICD can enumerate the physical GPU and create a device.
 - It does not test Vulkan 1.3 unless the device reports API 1.3 and the 1.3 feature query succeeds.
