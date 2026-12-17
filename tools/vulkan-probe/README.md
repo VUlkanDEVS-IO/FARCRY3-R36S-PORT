@@ -15,7 +15,9 @@ The workflow:
 2. Uses an ARM64 Debian Buster container under QEMU.
 3. Builds a native AArch64 executable against GLIBC 2.28.
 4. Checks the resulting GLIBC symbol ceiling.
-5. Publishes artifact `darkzzz-vulkan-probe-r36s-arm64`.
+5. Builds both standalone probes and publishes artifact `darkzzz-vulkan-probe-r36s-arm64`.
+
+The tested compiler sysroot is Debian Buster ARM64; the first successful binary build reported a maximum GLIBC requirement of `GLIBC_2.17`.
 
 No driver or system package is installed on the R36S.
 
@@ -38,6 +40,12 @@ VK_DRIVER_FILES=/tmp/path/to/icd.json \
 
 The system loader may honor only one of these variables depending on its version; preserve the default environment for the baseline run.
 
+## SDL3 KMSDRM presentation probe
+
+The second executable, `sdl-kmsdrm-vulkan-probe-r36s`, dynamically loads the R36S's installed SDL3 and Vulkan loader. It requests a 640x480 SDL Vulkan window, obtains SDL's platform instance extensions, creates a Vulkan display surface through SDL's KMSDRM backend, then queries graphics-queue presentation support, surface capabilities, formats and present modes.
+
+Run it only when EmulationStation has been cleanly stopped, because KMSDRM/VK_KHR_display needs control of the display. The test is designed to create and destroy a surface, not to install anything or change persistent system configuration. If SDL cannot initialize the display or the Vulkan ICD does not expose the KMSDRM extensions, it reports the failure and exits.
+
 ## What the probe establishes
 
 - Loader version and successful `vkCreateInstance`.
@@ -52,19 +60,14 @@ The system loader may honor only one of these variables depending on its version
 ## What it does not establish
 
 - It does not prove that Xenos pipelines/shaders can be created.
-- It does not create a display surface or swapchain and does not present pixels.
+- The first binary does not create a display surface or swapchain. The SDL3 KMSDRM binary creates a display surface and checks presentation support, but does not yet create a swapchain or present pixels.
 - It does not validate the old kbase ioctl ABI used by this kernel beyond whether the ICD can enumerate the physical GPU and create a device.
 - It does not test Vulkan 1.3 unless the device reports API 1.3 and the 1.3 feature query succeeds.
 - A passing core Vulkan test is not a Far Cry 3 gameplay test.
 
 ## Display/presentation next gate
 
-If `VK_KHR_display` and display modes are exposed, the next test must:
-1. Query display plane properties and capabilities.
-2. Create a `VkDisplaySurfaceKHR` on the selected plane.
-3. Verify queue presentation support.
-4. Create a `VK_KHR_swapchain` with a 640x480 extent only if the display reports that mode (or a supported compatible extent).
-5. Acquire, clear, submit and present a frame; restore EmulationStation after the test.
+If the SDL3 KMSDRM surface probe passes, the next test must create a `VK_KHR_swapchain` at 640x480 (only if the surface reports that extent), acquire an image, clear it, submit and present one frame, then destroy the surface and restore EmulationStation. The present probe must be run with EmulationStation stopped so the display is not concurrently owned.
 
 If the ICD exposes only X11/Wayland WSI, it is not directly usable by the current SDL KMSDRM launcher without a separate WSI integration.
 
