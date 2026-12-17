@@ -25,6 +25,9 @@ int main(void) {
   uint32_t loaderVersion = VK_API_VERSION_1_0;
   if (enumVersion && enumVersion(&loaderVersion)!=VK_SUCCESS) loaderVersion=VK_API_VERSION_1_0;
   printf("Loader API: %u.%u.%u\n",VK_VERSION_MAJOR(loaderVersion),VK_VERSION_MINOR(loaderVersion),VK_VERSION_PATCH(loaderVersion));
+  uint32_t appApi=loaderVersion<VK_API_VERSION_1_3?loaderVersion:VK_API_VERSION_1_3;
+  if(appApi<VK_API_VERSION_1_0) appApi=VK_API_VERSION_1_0;
+  printf("Requested instance API: %u.%u.%u\n",VK_VERSION_MAJOR(appApi),VK_VERSION_MINOR(appApi),VK_VERSION_PATCH(appApi));
   PFN_vkCreateInstance vkCreateInstance=(PFN_vkCreateInstance)vkGetInstanceProcAddr(VK_NULL_HANDLE,"vkCreateInstance");
   if (!vkCreateInstance) return 12;
   PFN_vkEnumerateInstanceExtensionProperties EnumInstanceExt=(PFN_vkEnumerateInstanceExtensionProperties)vkGetInstanceProcAddr(VK_NULL_HANDLE,"vkEnumerateInstanceExtensionProperties");
@@ -40,7 +43,7 @@ int main(void) {
   int hasDisplay=ie&&has_ext(ie,iec,VK_KHR_DISPLAY_EXTENSION_NAME);
   if(hasDisplay) enabled[enabledCount++]=VK_KHR_DISPLAY_EXTENSION_NAME;
   if(ie&&has_ext(ie,iec,VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME)) enabled[enabledCount++]=VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME;
-  VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="DARKZzz Vulkan Probe",.applicationVersion=1,.pEngineName="standalone-probe",.engineVersion=1,.apiVersion=VK_API_VERSION_1_0};
+  VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="DARKZzz Vulkan Probe",.applicationVersion=1,.pEngineName="standalone-probe",.engineVersion=1,.apiVersion=appApi};
   VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app,.enabledExtensionCount=enabledCount,.ppEnabledExtensionNames=enabled};
   VkInstance instance=VK_NULL_HANDLE;
   VkResult vr=vkCreateInstance(&ci,NULL,&instance);
@@ -124,15 +127,15 @@ int main(void) {
       VkPhysicalDeviceRobustness2FeaturesEXT robust2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
       VkPhysicalDeviceExtendedDynamicState3FeaturesEXT dyn3={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
       void *chain=NULL;
-      if(p.apiVersion>=VK_API_VERSION_1_3){f13.pNext=chain;chain=&f13;}
-      if(p.apiVersion>=VK_API_VERSION_1_2){f12.pNext=chain;chain=&f12;}
+      if(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3){f13.pNext=chain;chain=&f13;}
+      if(p.apiVersion>=VK_API_VERSION_1_2 && appApi>=VK_API_VERSION_1_2){f12.pNext=chain;chain=&f12;}
       if(exts&&HAS_EXT("VK_EXT_fragment_shader_interlock")){interlock.pNext=chain;chain=&interlock;}
       if(exts&&HAS_EXT("VK_EXT_custom_border_color")){border.pNext=chain;chain=&border;}
       if(exts&&HAS_EXT("VK_EXT_robustness2")){robust2.pNext=chain;chain=&robust2;}
       if(exts&&HAS_EXT("VK_EXT_extended_dynamic_state3")){dyn3.pNext=chain;chain=&dyn3;}
       VkPhysicalDeviceFeatures2 f2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=chain};
       GetFeatures2(gpus[d],&f2);
-      if(p.apiVersion>=VK_API_VERSION_1_2){
+      if(p.apiVersion>=VK_API_VERSION_1_2 && appApi>=VK_API_VERSION_1_2){
         printf("Vulkan 1.2 feature flags:\\n");
         result("bufferDeviceAddress",f12.bufferDeviceAddress);
         result("runtimeDescriptorArray",f12.runtimeDescriptorArray);
@@ -142,7 +145,7 @@ int main(void) {
         result("scalarBlockLayout",f12.scalarBlockLayout);
         result("uniformBufferStandardLayout",f12.uniformBufferStandardLayout);
       }
-      if(p.apiVersion>=VK_API_VERSION_1_3){
+      if(p.apiVersion>=VK_API_VERSION_1_3 && appApi>=VK_API_VERSION_1_3){
         printf("Vulkan 1.3 feature flags:\\n");
         result("dynamicRendering",f13.dynamicRendering);
         result("synchronization2",f13.synchronization2);
@@ -164,6 +167,8 @@ int main(void) {
         result("extendedDynamicState3ColorWriteMask",dyn3.extendedDynamicState3ColorWriteMask);
       }
     } else printf("Vulkan features2 query unavailable or API < 1.1\\n");
+    if(p.apiVersion>=VK_API_VERSION_1_3 && appApi<VK_API_VERSION_1_3)
+      puts("WARNING: ICD advertises Vulkan 1.3 but loader cannot request 1.3; private newer loader required for Xenos.");
     uint32_t qc=0; GetQueues(gpus[d],&qc,NULL);
     VkQueueFamilyProperties *q=calloc(qc?qc:1,sizeof(*q)); if(q)GetQueues(gpus[d],&qc,q);
     int graphics=0,compute=0;
