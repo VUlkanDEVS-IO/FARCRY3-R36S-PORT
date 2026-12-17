@@ -49,7 +49,7 @@ jobs:
           c = ['clang-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr']
           cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr']
           c_ld = 'ld.lld-20'
-          cpp_ld = 'ld.lld-21'
+          cpp_ld = 'ld.lld-20'
           ar = 'llvm-ar-20'
           strip = 'llvm-strip-20'
           pkg-config = 'pkg-config'
