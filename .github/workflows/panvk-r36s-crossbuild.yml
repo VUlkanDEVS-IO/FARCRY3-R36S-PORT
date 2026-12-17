@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - ".github/workflows/panvk-r36s-crossbuild.yml"
-      - "docs/GRAPHICS-BACKEND-DECISION.md"
 jobs:
   cross-build:
     runs-on: ubuntu-24.04
