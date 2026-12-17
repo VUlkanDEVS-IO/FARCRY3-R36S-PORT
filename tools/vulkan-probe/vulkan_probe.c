@@ -1,0 +1,111 @@
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+
+#define LOAD(name) do { *(void **)(&name) = dlsym(lib, #name); if (!(name)) { fprintf(stderr, "MISSING_SYMBOL %s\n", #name); return 20; } } while (0)
+#define HAS_EXT(n) has_ext(exts, ext_count, (n))
+static int has_ext(VkExtensionProperties *p, uint32_t n, const char *name) {
+  for (uint32_t i=0;i<n;i++) if (!strcmp(p[i].extensionName,name)) return 1;
+  return 0;
+}
+static void result(const char *k, int v) { printf("%-38s %s\n", k, v ? "YES" : "NO"); }
+int main(void) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+  printf("DARKZzz Vulkan Probe / R36S ARM64\n");
+  printf("Build ABI: glibc-compatible ARM64; runtime kernel/GPU detected separately\n");
+  void *lib = dlopen("libvulkan.so.1", RTLD_NOW|RTLD_LOCAL);
+  if (!lib) { fprintf(stderr,"FAIL dlopen libvulkan.so.1: %s\n",dlerror()); return 10; }
+  PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)dlsym(lib,"vkGetInstanceProcAddr");
+  if (!vkGetInstanceProcAddr) { fprintf(stderr,"FAIL vkGetInstanceProcAddr\n"); return 11; }
+  PFN_vkEnumerateInstanceVersion enumVersion = (PFN_vkEnumerateInstanceVersion)vkGetInstanceProcAddr(VK_NULL_HANDLE,"vkEnumerateInstanceVersion");
+  uint32_t loaderVersion = VK_API_VERSION_1_0;
+  if (enumVersion && enumVersion(&loaderVersion)!=VK_SUCCESS) loaderVersion=VK_API_VERSION_1_0;
+  printf("Loader API: %u.%u.%u\n",VK_VERSION_MAJOR(loaderVersion),VK_VERSION_MINOR(loaderVersion),VK_VERSION_PATCH(loaderVersion));
+  PFN_vkCreateInstance vkCreateInstance=(PFN_vkCreateInstance)vkGetInstanceProcAddr(VK_NULL_HANDLE,"vkCreateInstance");
+  if (!vkCreateInstance) return 12;
+  VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="DARKZzz Vulkan Probe",.applicationVersion=1,.pEngineName="standalone-probe",.engineVersion=1,.apiVersion=VK_API_VERSION_1_0};
+  VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app};
+  VkInstance instance=VK_NULL_HANDLE;
+  VkResult vr=vkCreateInstance(&ci,NULL,&instance);
+  printf("vkCreateInstance: %d\n",vr);
+  if (vr!=VK_SUCCESS) return 13;
+  PFN_vkDestroyInstance DestroyInstance=(PFN_vkDestroyInstance)vkGetInstanceProcAddr(instance,"vkDestroyInstance");
+  PFN_vkEnumeratePhysicalDevices EnumPhysical=(PFN_vkEnumeratePhysicalDevices)vkGetInstanceProcAddr(instance,"vkEnumeratePhysicalDevices");
+  PFN_vkGetPhysicalDeviceProperties GetProps=(PFN_vkGetPhysicalDeviceProperties)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceProperties");
+  PFN_vkGetPhysicalDeviceFeatures GetFeatures=(PFN_vkGetPhysicalDeviceFeatures)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceFeatures");
+  PFN_vkGetPhysicalDeviceQueueFamilyProperties GetQueues=(PFN_vkGetPhysicalDeviceQueueFamilyProperties)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceQueueFamilyProperties");
+  PFN_vkEnumerateDeviceExtensionProperties EnumExt=(PFN_vkEnumerateDeviceExtensionProperties)vkGetInstanceProcAddr(instance,"vkEnumerateDeviceExtensionProperties");
+  PFN_vkCreateDevice CreateDevice=(PFN_vkCreateDevice)vkGetInstanceProcAddr(instance,"vkCreateDevice");
+  if (!DestroyInstance||!EnumPhysical||!GetProps||!GetFeatures||!GetQueues||!EnumExt||!CreateDevice) return 14;
+  uint32_t count=0; vr=EnumPhysical(instance,&count,NULL);
+  printf("vkEnumeratePhysicalDevices: %d, count=%u\n",vr,count);
+  if (vr!=VK_SUCCESS||!count) { DestroyInstance(instance,NULL); return 15; }
+  VkPhysicalDevice *gpus=calloc(count,sizeof(*gpus)); if(!gpus)return 16;
+  vr=EnumPhysical(instance,&count,gpus); if(vr!=VK_SUCCESS)return 17;
+  int overall=0;
+  for(uint32_t d=0;d<count;d++){
+    VkPhysicalDeviceProperties p={0}; GetProps(gpus[d],&p);
+    VkPhysicalDeviceFeatures f={0}; GetFeatures(gpus[d],&f);
+    printf("\nGPU[%u]: %s\n",d,p.deviceName);
+    printf("Vendor/device: %04x:%04x  type=%u\n",p.vendorID,p.deviceID,p.deviceType);
+    printf("Device API: %u.%u.%u  driver=%u\n",VK_VERSION_MAJOR(p.apiVersion),VK_VERSION_MINOR(p.apiVersion),VK_VERSION_PATCH(p.apiVersion),p.driverVersion);
+    printf("Limits: maxImage2D=%u maxColorAttachments=%u\n",p.limits.maxImageDimension2D,p.limits.maxColorAttachments);
+    printf("Core feature flags (Xenos-relevant):\n");
+    result("geometryShader",f.geometryShader);
+    result("tessellationShader",f.tessellationShader);
+    result("fillModeNonSolid",f.fillModeNonSolid);
+    result("sampleRateShading",f.sampleRateShading);
+    result("vertexPipelineStoresAndAtomics",f.vertexPipelineStoresAndAtomics);
+    result("fragmentStoresAndAtomics",f.fragmentStoresAndAtomics);
+    result("shaderInt64",f.shaderInt64);
+    result("shaderStorageImageExtendedFormats",f.shaderStorageImageExtendedFormats);
+    uint32_t ec=0; EnumExt(gpus[d],NULL,&ec,NULL);
+    VkExtensionProperties *exts=calloc(ec?ec:1,sizeof(*exts));
+    if(exts) EnumExt(gpus[d],NULL,&ec,exts);
+    printf("Device extensions: %u\n",ec);
+    const char *want[]={"VK_KHR_dynamic_rendering","VK_KHR_synchronization2","VK_KHR_timeline_semaphore","VK_EXT_fragment_shader_interlock","VK_EXT_sample_locations","VK_KHR_shader_float16_int8","VK_EXT_shader_atomic_float","VK_EXT_robustness2","VK_KHR_swapchain","VK_KHR_display","VK_KHR_get_physical_device_properties2"};
+    for(unsigned i=0;i<sizeof(want)/sizeof(want[0]);i++) result(want[i],exts&&HAS_EXT(want[i]));
+    PFN_vkGetPhysicalDeviceFeatures2 GetFeatures2=(PFN_vkGetPhysicalDeviceFeatures2)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceFeatures2");
+    if(!GetFeatures2) GetFeatures2=(PFN_vkGetPhysicalDeviceFeatures2)vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceFeatures2KHR");
+    if(GetFeatures2 && p.apiVersion>=VK_API_VERSION_1_3){
+      VkPhysicalDeviceVulkan13Features f13={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+      VkPhysicalDeviceFeatures2 f2={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&f13};
+      GetFeatures2(gpus[d],&f2);
+      printf("Vulkan 1.3 feature flags:\n");
+      result("dynamicRendering",f13.dynamicRendering);
+      result("synchronization2",f13.synchronization2);
+      result("maintenance4",f13.maintenance4);
+    } else printf("Vulkan 1.3 feature query: unavailable or API < 1.3\n");
+    uint32_t qc=0; GetQueues(gpus[d],&qc,NULL);
+    VkQueueFamilyProperties *q=calloc(qc?qc:1,sizeof(*q)); if(q)GetQueues(gpus[d],&qc,q);
+    int graphics=0,compute=0;
+    for(uint32_t j=0;j<qc;j++){
+      printf("Queue[%u]: flags=0x%x count=%u\n",j,q[j].queueFlags,q[j].queueCount);
+      if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_GRAPHICS_BIT))graphics=1;
+      if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_COMPUTE_BIT))compute=1;
+    }
+    result("graphics queue",graphics); result("compute queue",compute);
+    if(graphics){
+      uint32_t family=0; while(family<qc&&!(q[family].queueCount&&(q[family].queueFlags&VK_QUEUE_GRAPHICS_BIT)))family++;
+      float priority=1.0f; VkDeviceQueueCreateInfo qi={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=family,.queueCount=1,.pQueuePriorities=&priority};
+      VkDeviceCreateInfo di={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&qi};
+      VkDevice dev=VK_NULL_HANDLE; VkResult dr=CreateDevice(gpus[d],&di,NULL,&dev);
+      printf("vkCreateDevice (zero optional features): %d\n",dr);
+      if(dr==VK_SUCCESS){
+        PFN_vkGetDeviceQueue GetQueue=(PFN_vkGetDeviceQueue)vkGetInstanceProcAddr(instance,"vkGetDeviceProcAddr") ? NULL : NULL;
+        (void)GetQueue;
+        PFN_vkDestroyDevice DestroyDevice=(PFN_vkDestroyDevice)vkGetInstanceProcAddr(instance,"vkDestroyDevice");
+        if(DestroyDevice)DestroyDevice(dev,NULL);
+        result("device creation",1);
+      } else { result("device creation",0); overall=1; }
+    } else overall=1;
+    free(q); free(exts);
+  }
+  free(gpus); DestroyInstance(instance,NULL); dlclose(lib);
+  printf("\nPROBE_RESULT=%s\n",overall?"PARTIAL_FAIL":"PASS_CORE_VULKAN");
+  return overall?30:0;
+}
