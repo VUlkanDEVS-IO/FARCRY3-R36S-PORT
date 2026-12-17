@@ -22,7 +22,7 @@ jobs:
             llvm-20-dev libclang-20-dev clang-20 libclc-20-dev libllvmspirvlib-20-dev lld-20 gcc-aarch64-linux-gnu
           sudo ln -sf /usr/bin/llvm-config-20 /usr/local/bin/llvm-config
           python3 -m venv "$RUNNER_TEMP/meson-venv"
-          "$RUNNER_TEMP/meson-venv/bin/pip" install "meson>=1.4.0"
+          "$RUNNER_TEMP/meson-venv/bin/pip" install "meson>=1.4.0" packaging mako pyyaml
           echo "$RUNNER_TEMP/meson-venv/bin" >> "$GITHUB_PATH"
       - name: Prepare Debian Buster ARM64 GLIBC 2.28 sysroot
         shell: bash
