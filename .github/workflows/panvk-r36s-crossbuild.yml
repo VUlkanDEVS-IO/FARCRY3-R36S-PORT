@@ -10,9 +10,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
       - name: Install LLVM 20 and Mesa build tools
         shell: bash
         run: |
@@ -22,30 +19,26 @@ jobs:
           sudo /tmp/llvm.sh 20
           sudo apt-get update
           sudo apt-get install -y meson ninja-build glslang-tools pkg-config python3-mako python3-packaging python3-yaml \
-            llvm-20-dev libclang-20-dev clang-20 libclc-20-dev libllvmspirvlib-20-dev lld-20
+            llvm-20-dev libclang-20-dev clang-20 libclc-20-dev libllvmspirvlib-20-dev lld-20 gcc-aarch64-linux-gnu
           sudo ln -sf /usr/bin/llvm-config-20 /usr/local/bin/llvm-config
       - name: Prepare Debian Buster ARM64 GLIBC 2.28 sysroot
         shell: bash
         run: |
           set -euxo pipefail
           mkdir -p "$RUNNER_TEMP/r36s-sysroot"
-          docker run --rm --platform linux/arm64 \
-            -v "$RUNNER_TEMP/r36s-sysroot:/sysroot" \
-            debian:buster bash -lc '
-              set -eux
-              sed -i "s|deb.debian.org/debian|archive.debian.org/debian|g; s|security.debian.org/debian-security|archive.debian.org/debian-security|g" /etc/apt/sources.list
-              printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
-              apt-get update
-              apt-get install -y --no-install-recommends libc6-dev
-              cp -a /usr/include /sysroot/usr/
-              mkdir -p /sysroot/usr/lib /sysroot/lib
-              cp -a /usr/lib/aarch64-linux-gnu /sysroot/usr/lib/
-              cp -a /lib/aarch64-linux-gnu /sysroot/lib/
-              cp -a /usr/share/pkgconfig /sysroot/usr/share/ 2>/dev/null || true
-              /lib/aarch64-linux-gnu/libc.so.6 | head -1
-            '
+          docker run --rm -v "$RUNNER_TEMP/r36s-sysroot:/sysroot" debian:buster bash -lc '
+            set -eux
+            dpkg --add-architecture arm64
+            sed -i "s|deb.debian.org/debian|archive.debian.org/debian|g; s|security.debian.org/debian-security|archive.debian.org/debian-security|g" /etc/apt/sources.list
+            printf "Acquire::Check-Valid-Until \"false\";\n" > /etc/apt/apt.conf.d/99no-check-valid
+            apt-get update
+            mkdir -p /tmp/arm64-debs && cd /tmp/arm64-debs
+            apt-get download libc6:arm64 libc6-dev:arm64 linux-libc-dev:arm64 libgcc1:arm64 libstdc++6:arm64
+            for pkg in ./*.deb; do dpkg-deb -x "$pkg" /sysroot; done
+          '
           test -f "$RUNNER_TEMP/r36s-sysroot/usr/include/stdio.h"
           test -f "$RUNNER_TEMP/r36s-sysroot/lib/aarch64-linux-gnu/libc.so.6"
+          test -f "$RUNNER_TEMP/r36s-sysroot/usr/lib/aarch64-linux-gnu/libc.so"
       - name: Clone PanVK source
         run: git clone --depth 1 https://github.com/JimVulkan/mali-panvk.git "$RUNNER_TEMP/mali-panvk"
       - name: Configure cross toolchain
@@ -53,8 +46,8 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/aarch64-buster.ini" <<EOF
           [binaries]
-          c = ['clang-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
-          cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot']
+          c = ['clang-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr']
+          cpp = ['clang++-20', '--target=aarch64-linux-gnu', '--sysroot=$RUNNER_TEMP/r36s-sysroot', '--gcc-toolchain=/usr']
           c_ld = 'ld.lld-20'
           cpp_ld = 'ld.lld-21'
           ar = 'llvm-ar-20'
