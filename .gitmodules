@@ -1,0 +1,3 @@
+[submodule "upstream/fc3-nx"]
+	path = upstream/fc3-nx
+	url = https://github.com/barbaruiva25/fc3-nx.git

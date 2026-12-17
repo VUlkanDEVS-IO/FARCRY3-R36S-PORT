@@ -1,0 +1,36 @@
+name: R36S ARM64 platform probe
+
+on:
+  push:
+    branches: [ "main", "r36s/**" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-compile-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AArch64 cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu
+      - name: Configure for RK3326 Cortex-A35
+        run: |
+          cmake -S . -B out/probe-r36s -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/r36s-linux-aarch64.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+      - name: Compile
+        run: cmake --build out/probe-r36s --verbose
+      - name: Verify output architecture
+        run: |
+          file out/probe-r36s/platform/r36s/r36s_probe
+          aarch64-linux-gnu-readelf -h out/probe-r36s/platform/r36s/r36s_probe | grep -E 'Class:|Machine:'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r36s-platform-probe-arm64
+          path: out/probe-r36s/platform/r36s/r36s_probe
+          if-no-files-found: error
