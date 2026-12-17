@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - ".github/workflows/vulkan-loader-r36s-crossbuild.yml"
-      - "docs/GRAPHICS-BACKEND-DECISION.md"
 jobs:
   build-loader:
     runs-on: ubuntu-24.04
