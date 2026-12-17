@@ -10,21 +10,21 @@ permissions:
   contents: read
 
 jobs:
-  build-arm64-glibc-227:
+  build-arm64-glibc-228:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build inside legacy Bionic container (checkout stays on modern runner)
+      - name: Build with archived Debian Buster AArch64 toolchain
         run: |
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/work" \
             -w /work \
-            ubuntu:18.04 bash -euxo pipefail -c '
-              sed -i "s|http://archive.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g" /etc/apt/sources.list
-              printf "Acquire::Check-Valid-Until \"false\";\\n" > /etc/apt/apt.conf.d/99no-check-valid
-              apt-get update
-              apt-get install -y --no-install-recommends g++-aarch64-linux-gnu binutils-aarch64-linux-gnu file
+            debian:buster-slim bash -euxo pipefail -c '
+              printf "deb [check-valid-until=no] http://archive.debian.org/debian buster main\n" > /etc/apt/sources.list
+              printf "Acquire::Check-Valid-Until \"false\";\nAcquire::AllowInsecureRepositories \"true\";\n" > /etc/apt/apt.conf.d/99archive
+              apt-get -o Acquire::AllowInsecureRepositories=true update
+              apt-get install -y --no-install-recommends --allow-unauthenticated g++-aarch64-linux-gnu binutils-aarch64-linux-gnu file
               aarch64-linux-gnu-g++ -std=c++17 -O2 -pipe -Wall -Wextra platform/r36s/sdl3_gl_probe.cpp -o r36s_sdl3_gl_probe -ldl
               file r36s_sdl3_gl_probe
               aarch64-linux-gnu-readelf -h r36s_sdl3_gl_probe | grep -E "Class:|Machine:"
