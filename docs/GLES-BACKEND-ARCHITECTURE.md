@@ -132,3 +132,26 @@ O eDRAM do Xenos, render targets, resolves, tiled textures, formatos de textura 
 - [fc3-nx, commit fixado](https://github.com/barbaruiva25/fc3-nx/tree/fd4f80cce3f96b0114d3977679c3a046ba0fae0f)
 - [Xenia shader translator](https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/shader_translator.cc) — referência de arquitetura/instruções Xenos; revisar licença e dependências antes de portar código.
 - [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) — gera HLSL para pipelines D3D12/Vulkan; não é tradutor GLSL ES pronto.
+
+## Código inicial entregue na branch
+
+O primeiro componente compilável em implementação é:
+
+- `platform/r36s/gles/draw_bridge.h`
+- `platform/r36s/gles/draw_bridge.cpp`
+- `platform/r36s/gles/CMakeLists.txt`
+
+Ele recebe o `PrimitiveProcessor` original e chama `Process()` para obter o `ProcessingResult` normalizado. Em seguida, converte a topologia suportada para GLES e emite `glDrawArrays` ou `glDrawElements`. O `IndexBufferProvider` é a interface obrigatória para resolver os handles/offsets do buffer de índices, incluindo DMA guest, buffers convertidos e buffers internos.
+
+Para compilar o objeto contra os headers upstream:
+
+```sh
+git submodule update --init --recursive
+sudo apt-get install libgles2-mesa-dev cmake ninja-build g++
+cmake -S . -B build-gles -G Ninja -DR36S_BUILD_GLES_DRAW_BRIDGE=ON
+cmake --build build-gles --target r36s_xenos_gles_draw
+```
+
+O workflow `.github/workflows/r36s-gles-draw-bridge.yml` repete essa compilação na CI.
+
+**Limite importante:** este objeto já contém chamadas GLES reais e consome o resultado do `PrimitiveProcessor`, mas ainda não é uma implementação concreta completa de `CommandProcessor::IssueDraw`. Ainda faltam a classe GLES que instancia/configura o `PrimitiveProcessor`, a implementação de `IndexBufferProvider`, vertex fetch, binding do programa GLSL traduzido e o patch de registro do backend no loader/plugin. O workflow compila somente o objeto de integração, não o runtime inteiro nem o jogo.
