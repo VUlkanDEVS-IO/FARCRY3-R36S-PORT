@@ -1,0 +1,38 @@
+name: R36S PM4 DRAW_INDX_2 to GLES translation test
+
+on:
+  push:
+    branches: [ "main", "r36s/**" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross-compile ARM64 PM4 translator test against Debian Buster ABI
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work debian:buster-slim bash -euxo pipefail -c '
+            printf "deb [check-valid-until=no] http://archive.debian.org/debian buster main\n" > /etc/apt/sources.list
+            printf "Acquire::Check-Valid-Until \"false\";\nAcquire::AllowInsecureRepositories \"true\";\n" > /etc/apt/apt.conf.d/99archive
+            apt-get -o Acquire::AllowInsecureRepositories=true update
+            apt-get install -y --no-install-recommends --allow-unauthenticated g++-aarch64-linux-gnu binutils-aarch64-linux-gnu file
+            aarch64-linux-gnu-g++ -std=c++17 -O2 -pipe -Wall -Wextra -Werror platform/r36s/pm4_gles_translation_test.cpp -o r36s_pm4_gles_translation_test
+            file r36s_pm4_gles_translation_test
+            aarch64-linux-gnu-readelf -h r36s_pm4_gles_translation_test | grep -E "Class:|Machine:"
+            REQUIRED="$(aarch64-linux-gnu-readelf --version-info r36s_pm4_gles_translation_test | grep -oE "GLIBC_[0-9]+(\\.[0-9]+)+" | sort -Vu | tail -n1 | sed "s/GLIBC_//" || true)"
+            echo "Maximum required GLIBC: $REQUIRED"
+            if [ -n "$REQUIRED" ] && dpkg --compare-versions "$REQUIRED" gt 2.30; then
+              echo "Binary requires GLIBC $REQUIRED, target is 2.30"; exit 1
+            fi
+            echo "GLIBC compatibility check passed (target <= 2.30)"
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r36s-pm4-gles-translation-arm64
+          path: r36s_pm4_gles_translation_test
+          if-no-files-found: error
