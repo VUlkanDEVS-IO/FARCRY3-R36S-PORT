@@ -53,6 +53,7 @@ O binário resultante fica em `out/probe-r36s/platform/r36s/r36s_probe`. Consult
 
 - [Origem fc3-nx](docs/UPSTREAM-BASE.md)
 - [Plano de adaptação R36S](docs/R36S-PORTING-PLAN.md)
+- [Arquitetura do backend Xenos → GLES](docs/GLES-BACKEND-ARCHITECTURE.md)
 - Código deste projeto: GPL-3.0; consulte [LICENSE](LICENSE).
 - O submódulo mantém os avisos de licença e terceiros próprios da base original.
 
