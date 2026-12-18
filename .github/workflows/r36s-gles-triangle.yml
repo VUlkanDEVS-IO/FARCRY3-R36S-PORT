@@ -1,0 +1,41 @@
+name: R36S GLES triangle and FPS test
+
+on:
+  push:
+    branches: [ "main", "r36s/**" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ARM64 binary against Debian Buster userspace
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            debian:buster-slim bash -euxo pipefail -c '
+              printf "deb [check-valid-until=no] http://archive.debian.org/debian buster main\n" > /etc/apt/sources.list
+              printf "Acquire::Check-Valid-Until \"false\";\nAcquire::AllowInsecureRepositories \"true\";\n" > /etc/apt/apt.conf.d/99archive
+              apt-get -o Acquire::AllowInsecureRepositories=true update
+              apt-get install -y --no-install-recommends --allow-unauthenticated g++-aarch64-linux-gnu binutils-aarch64-linux-gnu file
+              aarch64-linux-gnu-g++ -std=c++17 -O2 -pipe -Wall -Wextra platform/r36s/gles_triangle_fps.cpp -o r36s_gles_triangle_fps -ldl
+              file r36s_gles_triangle_fps
+              aarch64-linux-gnu-readelf -h r36s_gles_triangle_fps | grep -E "Class:|Machine:"
+              REQUIRED="$(aarch64-linux-gnu-readelf --version-info r36s_gles_triangle_fps | grep -oE "GLIBC_[0-9]+(\\.[0-9]+)+" | sort -Vu | tail -n1 | sed "s/GLIBC_//" || true)"
+              echo "Maximum required GLIBC: $REQUIRED"
+              if [ -n "$REQUIRED" ] && dpkg --compare-versions "$REQUIRED" gt 2.30; then
+                echo "Binary requires GLIBC $REQUIRED, target is 2.30"; exit 1
+              fi
+              echo "GLIBC compatibility check passed (target <= 2.30)"
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r36s-gles-triangle-fps-arm64
+          path: r36s_gles_triangle_fps
+          if-no-files-found: error
