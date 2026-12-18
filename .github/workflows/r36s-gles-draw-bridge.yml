@@ -1,0 +1,29 @@
+name: R36S GLES draw bridge compile
+
+on:
+  push:
+    branches: ["r36s/gles-backend-architecture"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-gles-bridge:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install GLES development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev cmake ninja-build g++
+      - name: Configure bridge target
+        run: |
+          cmake -S . -B build-gles -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DR36S_BUILD_GLES_DRAW_BRIDGE=ON
+      - name: Compile GLES bridge against upstream PrimitiveProcessor headers
+        run: cmake --build build-gles --target r36s_xenos_gles_draw --verbose
