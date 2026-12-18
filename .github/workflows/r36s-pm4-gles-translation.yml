@@ -14,6 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Run PM4 decoder and GLES command mapping conformance tests on host
+        run: |
+          g++ -std=c++17 -O2 -pipe -Wall -Wextra -Werror platform/r36s/pm4_gles_translation_test.cpp -o pm4_gles_translation_test_host
+          ./pm4_gles_translation_test_host
       - name: Cross-compile ARM64 PM4 translator test against Debian Buster ABI
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work debian:buster-slim bash -euxo pipefail -c '
