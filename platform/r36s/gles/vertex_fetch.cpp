@@ -259,7 +259,7 @@ bool GlesVertexFetch::DescribeAttribute(
   }
   const auto location = std::find_if(
       locations.begin(), locations.end(), [&fetch](const auto& item) {
-        return item.guest_fetch_dword_index == fetch.dword_index;
+        return item.guest_fetch_instruction_index == fetch.dword_index;
       });
   if (location == locations.end() || location->gl_location >= 16) {
     diagnostic = "no valid GLES input location was assigned to this Xenos fetch instruction";
@@ -441,7 +441,7 @@ bool GlesVertexFetch::Upload(
       const uint8_t* source_attribute = source_vertex + layout.source_offset_bytes;
       float values[4] = {};
       if (!DecodeAttribute(instruction, source_attribute, values, diagnostic)) {
-        diagnostic = "Xenos fetch at microcode dword " +
+        diagnostic = "Xenos fetch at microcode instruction " +
                      std::to_string(instruction.dword_index) + ": " + diagnostic;
         return false;
       }
