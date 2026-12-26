@@ -16,7 +16,7 @@ namespace rex::graphics::gles {
 // [min_vertex, min_vertex + vertex_count) range derived from the processed
 // indices. Only bytes touched by the shader's active attributes are copied.
 struct GlesVertexAttributeLocation {
-  uint32_t guest_fetch_dword_index = UINT32_MAX;
+  uint32_t guest_fetch_instruction_index = UINT32_MAX;
   GLuint gl_location = 0;
 };
 
