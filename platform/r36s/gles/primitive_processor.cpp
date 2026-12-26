@@ -38,7 +38,7 @@ void GlesPrimitiveProcessor::Shutdown(bool from_destructor) {
     glDeleteBuffers(1, &builtin_index_buffer_);
     builtin_index_buffer_ = 0;
   }
-  builtin_index_buffer_size_ = 0;
+  builtin_index_buffer_size_ = 0;\n  builtin_index_staging_.clear();\n  builtin_index_staging_.shrink_to_fit();
   if (guest_dma_index_buffer_) {
     glDeleteBuffers(1, &guest_dma_index_buffer_);
     guest_dma_index_buffer_ = 0;
@@ -147,6 +147,118 @@ void* GlesPrimitiveProcessor::RequestHostConvertedIndexBufferForCurrentFrame(
   converted_buffers_.emplace_back(std::move(converted));
   ConvertedIndexBuffer& stored = converted_buffers_.back();
   return stored.staging.data() + stored.data_offset;
+}
+
+
+bool GlesPrimitiveProcessor::GetVertexIndexRange(const ProcessingResult& draw,
+                                                 uint32_t& min_index_out,
+                                                 uint32_t& max_index_out) const {
+  min_index_out = 0;
+  max_index_out = 0;
+  if (!draw.host_draw_vertex_count) {
+    return false;
+  }
+
+  const uint32_t base_index = register_file_.Get<reg::VGT_INDX_OFFSET>().indx_offset;
+  if (draw.index_buffer_type == ProcessedIndexBufferType::kNone) {
+    const uint64_t last = uint64_t(base_index) + draw.host_draw_vertex_count - 1;
+    if (last > xenos::kVertexIndexMask) {
+      return false;
+    }
+    min_index_out = base_index;
+    max_index_out = static_cast<uint32_t>(last);
+    return true;
+  }
+
+  const size_t index_size =
+      draw.host_index_format == xenos::IndexFormat::kInt16 ? sizeof(uint16_t) :
+      draw.host_index_format == xenos::IndexFormat::kInt32 ? sizeof(uint32_t) : 0;
+  if (!index_size || draw.host_draw_vertex_count > SIZE_MAX / index_size) {
+    return false;
+  }
+  const size_t byte_count = index_size * static_cast<size_t>(draw.host_draw_vertex_count);
+  const uint8_t* bytes = nullptr;
+
+  switch (draw.index_buffer_type) {
+    case ProcessedIndexBufferType::kGuestDMA: {
+      if (draw.host_shader_index_endian != xenos::Endian::kNone ||
+          draw.host_draw_vertex_count != draw.guest_draw_vertex_count ||
+          draw.guest_index_base > SharedMemory::kBufferSize ||
+          byte_count > SharedMemory::kBufferSize - draw.guest_index_base) {
+        return false;
+      }
+      bytes = static_cast<const uint8_t*>(
+          guest_memory_.TranslatePhysical<const void*>(draw.guest_index_base));
+      break;
+    }
+    case ProcessedIndexBufferType::kHostConverted: {
+      if (draw.host_index_buffer_handle >= converted_buffers_.size()) {
+        return false;
+      }
+      const ConvertedIndexBuffer& converted = converted_buffers_[draw.host_index_buffer_handle];
+      if (converted.staging.empty() || byte_count > converted.data_size ||
+          converted.data_offset > converted.staging.size() ||
+          byte_count > converted.staging.size() - converted.data_offset) {
+        return false;
+      }
+      bytes = converted.staging.data() + converted.data_offset;
+      break;
+    }
+    case ProcessedIndexBufferType::kHostBuiltinForAuto:
+    case ProcessedIndexBufferType::kHostBuiltinForDMA: {
+      const size_t offset = GetBuiltinIndexBufferOffsetBytes(draw.host_index_buffer_handle);
+      if (offset > builtin_index_staging_.size() ||
+          byte_count > builtin_index_staging_.size() - offset) {
+        return false;
+      }
+      // DMA adapter buffers are not necessarily guest vertex IDs. The initial
+      // GLES attribute path only accepts the auto-index adapter here.
+      if (draw.index_buffer_type == ProcessedIndexBufferType::kHostBuiltinForDMA) {
+        return false;
+      }
+      bytes = builtin_index_staging_.data() + offset;
+      break;
+    }
+    case ProcessedIndexBufferType::kNone:
+      return false;
+  }
+
+  if (!bytes) {
+    return false;
+  }
+
+  uint32_t minimum = UINT32_MAX;
+  uint32_t maximum = 0;
+  bool found = false;
+  for (uint32_t i = 0; i < draw.host_draw_vertex_count; ++i) {
+    uint32_t index = 0;
+    if (index_size == sizeof(uint16_t)) {
+      uint16_t value = 0;
+      std::memcpy(&value, bytes + size_t(i) * index_size, sizeof(value));
+      index = value;
+    } else {
+      std::memcpy(&index, bytes + size_t(i) * index_size, sizeof(index));
+    }
+
+    if (draw.host_primitive_reset_enabled &&
+        index == (index_size == sizeof(uint16_t) ? UINT16_MAX : UINT32_MAX)) {
+      continue;
+    }
+    const uint64_t effective_index = uint64_t(index) + base_index;
+    if (effective_index > xenos::kVertexIndexMask) {
+      return false;
+    }
+    minimum = std::min(minimum, static_cast<uint32_t>(effective_index));
+    maximum = std::max(maximum, static_cast<uint32_t>(effective_index));
+    found = true;
+  }
+
+  if (!found) {
+    return false;
+  }
+  min_index_out = minimum;
+  max_index_out = maximum;
+  return true;
 }
 
 bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffer_out,
