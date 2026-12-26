@@ -4,7 +4,7 @@
 add_library(r36s_xenos_gles_draw OBJECT
     draw_bridge.cpp
 )
-# Upstream shader headers use std::endian (C++23).
+# Upstream SDK headers use std::endian (C++20) and std::byteswap (C++23). GCC 14 supplies the required C++23 library API.
 target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
 target_include_directories(r36s_xenos_gles_draw PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
