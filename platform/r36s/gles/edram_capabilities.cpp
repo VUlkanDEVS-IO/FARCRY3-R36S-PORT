@@ -1,6 +1,7 @@
 #include "edram_capabilities.h"
 
 #include <algorithm>
+#include <limits>
 #include <string>
 
 namespace rex::graphics::gles {
@@ -78,6 +79,7 @@ bool GlesEdramCapabilities::CanUseFramebufferFetchColor(
 
 bool GlesEdramCapabilities::HasPixelLocalScratch(uint32_t required_bytes_per_pixel) const {
   return pixel_local_storage && required_bytes_per_pixel != 0 &&
+         required_bytes_per_pixel <= static_cast<uint32_t>(std::numeric_limits<GLint>::max()) &&
          pixel_local_storage_max_bytes >= static_cast<GLint>(required_bytes_per_pixel);
 }
 
