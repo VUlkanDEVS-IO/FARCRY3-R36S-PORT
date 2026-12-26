@@ -8,7 +8,7 @@ namespace rex::graphics::gles {
 GlesPrimitiveProcessor::GlesPrimitiveProcessor(const RegisterFile& register_file,
                                                memory::Memory& memory,
                                                SharedMemory& shared_memory)
-    : PrimitiveProcessor(register_file, memory, shared_memory) {}
+    : PrimitiveProcessor(register_file, memory, shared_memory), guest_memory_(memory) {}
 
 GlesPrimitiveProcessor::~GlesPrimitiveProcessor() {
   Shutdown(true);
@@ -177,7 +177,7 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
           guest_bytes > SharedMemory::kBufferSize - draw.guest_index_base) {
         return false;
       }
-      const void* guest_indices = memory_.TranslatePhysical<const void*>(draw.guest_index_base);
+      const void* guest_indices = guest_memory_.TranslatePhysical<const void*>(draw.guest_index_base);
       if (!UploadStagingBuffer(guest_indices, guest_bytes, GL_STREAM_DRAW,
                                guest_dma_index_buffer_)) {
         return false;
