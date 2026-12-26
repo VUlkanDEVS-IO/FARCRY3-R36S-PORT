@@ -104,6 +104,8 @@ jobs:
 
       - name: Run real Xenos vertex-fetch microcode fixture analyzer
         run: |
+          test -s upstream/fc3-nx/sdk/src/graphics/gles/vertex_fetch_fixture_test.cpp
+          test -s platform/r36s/gles/fixtures/xenos_vertex_fetch_direct_r0x.ucode
           clang++-18 -std=c++23 -Wall -Wextra -Wpedantic \
             platform/r36s/gles/tests/vertex_fetch_fixture_loader_test.cpp \
             -ldl -o /tmp/xenos_vertex_fetch_fixture_test
