@@ -58,6 +58,13 @@ int main() {
   const float expected_2101010[] = {1.0f, 512.0f / 1023.0f, 0.0f, 1.0f};
   if (!Check("2_10_10_10 UNORM", unorm2101010, packed_bytes, expected_2101010)) return 1;
 
+  GlesVertexFetchFormat packed_exponent = unorm2101010;
+  packed_exponent.exp_adjust = 1;
+  const float expected_packed_exponent[] = {2.0f, (512.0f / 1023.0f) * 2.0f,
+                                              0.0f, 2.0f};
+  if (!Check("2_10_10_10 exp_adjust +1", packed_exponent, packed_bytes,
+             expected_packed_exponent)) return 1;
+
   const uint32_t packed_101111 =
       UINT32_C(2047) | (UINT32_C(1024) << 11) | (UINT32_C(1023) << 22);
   const uint8_t packed_101111_bytes[] = {
