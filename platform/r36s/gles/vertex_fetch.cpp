@@ -1,5 +1,7 @@
 #include "vertex_fetch.h"
 
+#include <rex/graphics/shared_memory.h>
+
 #include <algorithm>
 #include <cstring>
 #include <limits>
@@ -227,6 +229,12 @@ bool GlesVertexFetch::Upload(const Shader::VertexBinding& source, uint32_t min_v
     attributes.push_back(layout);
   }
 
+  if (max_attribute_end > stride_bytes || max_attribute_end > UINT32_MAX - 3) {
+    diagnostic = "vertex attribute extends beyond the binding stride";
+    return false;
+  }
+  max_attribute_end = (max_attribute_end + 3u) & ~3u;
+
   const uint64_t fetch_size_bytes = uint64_t(fetch.size) * sizeof(uint32_t);
   uint64_t relative_offset = 0;
   size_t upload_size = 0;
@@ -263,7 +271,8 @@ bool GlesVertexFetch::Upload(const Shader::VertexBinding& source, uint32_t min_v
     return false;
   }
 
-  if (min_vertex > static_cast<uint32_t>(std::numeric_limits<GLint>::max())) {
+  if (min_vertex > static_cast<uint32_t>(std::numeric_limits<GLint>::max()) ||
+      stride_bytes > static_cast<uint32_t>(std::numeric_limits<GLsizei>::max())) {
     diagnostic = "vertex base exceeds GLES GLint range";
     return false;
   }
