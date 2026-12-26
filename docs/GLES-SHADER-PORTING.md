@@ -1,6 +1,6 @@
 # R36S GLES shader-porting plan
 
-Status: architecture and capability gates documented; no GLES shader translator has been integrated yet.
+Status: standalone SPIR-V -> GLSL ES 3.20 translator exists; physical Mali-G31 EGL/GLES 3.2 capabilities have been measured. No game shader has been compiled yet.
 
 ## 1. Keep the upstream Xenos translator
 
@@ -128,3 +128,14 @@ The host regression workflow passed run #50 on commit `3e153b6d81a5cc10fb933840b
 3. Verify required extensions and descriptor remaps for real vertex and pixel shaders.
 4. Compile/link generated GLSL on the physical Mali-G31 GLES context and preserve shader/program logs.
 5. Connect the translator to the upstream `Shader` cache and the future GLES CommandProcessor; the wrapper is currently standalone.
+
+
+## 9. Physical Mali-G31 capability results (26/12/2026)
+
+The R36S was queried with an ARM64 GBM/EGL pbuffer probe; it returned `EGL_GLES_CONTEXT_OK` and GL error 0. Active driver: ARM Bifrost r13p0-01rel0, renderer Mali-G31, OpenGL ES 3.2 / GLSL ES 3.20.
+
+Measured limits: SSBO bindings 70; combined shader storage blocks 35; max block size 256 MiB; **vertex shader storage blocks 0**; fragment shader storage blocks 35. UBO bindings 72; max uniform block 16 KiB. Texture units 16 vertex, 16 fragment, 96 combined. Image units 8 total (0 vertex, 8 fragment). Vertex attributes 16; draw buffers/color attachments 4; max samples 16.
+
+The driver exposes `GL_EXT_shader_pixel_local_storage`, `GL_ARM_shader_framebuffer_fetch`, `GL_OES_shader_image_atomic`, and `GL_EXT_draw_elements_base_vertex`. These are candidates for investigation, not proven replacements for Xenos EDRAM/interlock semantics.
+
+`GlesShaderLimits` now includes stage-specific SSBO limits. Vertex translation uses the measured zero limit; fragment translation uses 35. Vertex shaders requiring the upstream shared-memory SSBO helper must be routed through a vertex-stage-compatible fetch implementation (for example selective CPU staging into GLES attributes) before they can run. No real Xenos game shader has been compiled or drawn yet.
