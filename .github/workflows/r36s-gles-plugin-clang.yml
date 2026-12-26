@@ -39,6 +39,14 @@ jobs:
             libwayland-dev wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libudev-dev \
             libdbus-1-dev libibus-1.0-dev libpipewire-0.3-dev libsamplerate0-dev
 
+      - name: Verify portable floating-point parsing with libc++ 18
+        run: |
+          clang++-18 -std=c++20 -stdlib=libc++ \
+            -I upstream/fc3-nx/sdk/include \
+            upstream/fc3-nx/tools/tests/fast_float_compat.cpp \
+            -o /tmp/fast_float_compat
+          /tmp/fast_float_compat
+
       - name: Configure ReXGlue for the GLES-only backend
         run: |
           cmake -S upstream/fc3-nx/sdk -B build-r36s-gles-plugin -G Ninja \
