@@ -213,3 +213,5 @@ The branch now includes `GlesShaderTranslator` and a pinned static SPIRV-Cross d
 **Validation:** host workflow `R36S GLES draw bridge compile` run #50 passed, including CMake configure, compilation, generated synthetic SPIR-V fixtures, and CTest shader translation regression on commit `3e153b6d81a5cc10fb933840b7b6c008f576d961`.
 
 This is the first shader translation layer, not yet a real game shader pipeline. No Xenos microcode from the user's game has been tested through this wrapper; it is not yet connected to the upstream `Shader` cache or GLES CommandProcessor, and GLSL has not yet been compiled by the R36S Mali driver. Physical GLES capability discovery and actual game shader verification remain next.
+
+Cross-validation adicional: workflow `R36S ARM64 platform probe` run #77 passou no mesmo commit `3e153b6d81a5cc10fb933840b7b6c008f576d961`, compilando também o static translator SPIRV-Cross e confirmando arquitetura AArch64 nos artefatos do target. Portanto, a versão com a camada SPIR-V -> GLSL ES passa no build host + CTest e no cross-compile AArch64. Ainda não foi executada no R36S.
