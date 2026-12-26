@@ -46,8 +46,12 @@ int main(int argc, char** argv) {
   limits.storage_buffer_bindings = 35;
   limits.vertex_storage_buffer_bindings = 0;
   limits.fragment_storage_buffer_bindings = 35;
-  limits.texture_units = 16;
-  limits.image_units = 4;
+  limits.texture_units = 32;
+  limits.vertex_texture_units = 16;
+  limits.fragment_texture_units = 16;
+  limits.image_units = 8;
+  limits.vertex_image_units = 0;
+  limits.fragment_image_units = 8;
   limits.fixup_clipspace = true;
 
   rex::graphics::gles::GlesTranslatedShader vertex;
