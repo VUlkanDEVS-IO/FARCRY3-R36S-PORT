@@ -4,9 +4,9 @@
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
 
+#include <cstdio>
 #include <cstring>
-
-#include <rex/logging.h>
+#include <thread>
 
 namespace rex::ui::gles {
 namespace {
@@ -30,9 +30,8 @@ EGLDisplay GetSurfacelessDisplay() {
 
 std::unique_ptr<GlesEglProvider> GlesEglProvider::Create(bool with_presentation) {
   if (with_presentation) {
-    REXLOG_ERROR(
-        "GLES/EGL provider: presentation is not implemented; refusing to create a "
-        "partially functional presenter");
+    std::fprintf(stderr,
+                 "GLES/EGL provider: presentation is not implemented; refusing partial setup\n");
     return nullptr;
   }
 
@@ -51,16 +50,16 @@ bool GlesEglProvider::Initialize() {
     display_ = eglGetDisplay(EGL_DEFAULT_DISPLAY);
   }
   if (display_ == EGL_NO_DISPLAY) {
-    REXLOG_ERROR("GLES/EGL provider: no EGL display available (error 0x{:04X})",
-                 eglGetError());
+    std::fprintf(stderr, "GLES/EGL provider: no EGL display available (error 0x%04X)\n",
+                 static_cast<unsigned int>(eglGetError()));
     return false;
   }
 
   EGLint major = 0;
   EGLint minor = 0;
   if (eglInitialize(display_, &major, &minor) != EGL_TRUE) {
-    REXLOG_ERROR("GLES/EGL provider: eglInitialize failed (error 0x{:04X})",
-                 eglGetError());
+    std::fprintf(stderr, "GLES/EGL provider: eglInitialize failed (error 0x%04X)\n",
+                 static_cast<unsigned int>(eglGetError()));
     Reset();
     return false;
   }
@@ -69,7 +68,8 @@ bool GlesEglProvider::Initialize() {
   egl_version_ = version ? version : "unknown";
 
   if (eglBindAPI(EGL_OPENGL_ES_API) != EGL_TRUE) {
-    REXLOG_ERROR("GLES/EGL provider: eglBindAPI failed (error 0x{:04X})", eglGetError());
+    std::fprintf(stderr, "GLES/EGL provider: eglBindAPI failed (error 0x%04X)\n",
+                 static_cast<unsigned int>(eglGetError()));
     Reset();
     return false;
   }
@@ -89,7 +89,7 @@ bool GlesEglProvider::Initialize() {
   EGLint config_count = 0;
   if (eglChooseConfig(display_, config_attributes, &config, 1, &config_count) != EGL_TRUE ||
       config_count != 1) {
-    REXLOG_ERROR("GLES/EGL provider: no EGL config supports GLES 3 and pbuffer surfaces");
+    std::fprintf(stderr, "GLES/EGL provider: no config supports GLES 3 pbuffer surfaces\n");
     Reset();
     return false;
   }
@@ -101,8 +101,8 @@ bool GlesEglProvider::Initialize() {
   };
   context_ = eglCreateContext(display_, config, EGL_NO_CONTEXT, context_attributes);
   if (context_ == EGL_NO_CONTEXT) {
-    REXLOG_ERROR("GLES/EGL provider: GLES 3.2 context creation failed (error 0x{:04X})",
-                 eglGetError());
+    std::fprintf(stderr, "GLES/EGL provider: GLES 3.2 context creation failed (error 0x%04X)\n",
+                 static_cast<unsigned int>(eglGetError()));
     Reset();
     return false;
   }
@@ -110,8 +110,8 @@ bool GlesEglProvider::Initialize() {
   const EGLint surface_attributes[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
   pbuffer_ = eglCreatePbufferSurface(display_, config, surface_attributes);
   if (pbuffer_ == EGL_NO_SURFACE) {
-    REXLOG_ERROR("GLES/EGL provider: pbuffer creation failed (error 0x{:04X})",
-                 eglGetError());
+    std::fprintf(stderr, "GLES/EGL provider: pbuffer creation failed (error 0x%04X)\n",
+                 static_cast<unsigned int>(eglGetError()));
     Reset();
     return false;
   }
@@ -126,13 +126,17 @@ bool GlesEglProvider::Initialize() {
   gl_version_ = gl_version ? gl_version : "unknown";
   renderer_ = gl_renderer ? gl_renderer : "unknown";
   if (!gl_version || !gl_renderer) {
-    REXLOG_ERROR("GLES/EGL provider: context became current but GLES identity query failed");
+    std::fprintf(stderr, "GLES/EGL provider: GLES identity query failed\n");
     Reset();
     return false;
   }
 
-  REXLOG_INFO("GLES/EGL headless context ready: EGL {}, GLES {}, renderer {}",
-              egl_version_, gl_version_, renderer_);
+  if (!ClearCurrent()) {
+    Reset();
+    return false;
+  }
+  std::fprintf(stderr, "GLES/EGL headless context ready: EGL %s, GLES %s, renderer %s\n",
+               egl_version_.c_str(), gl_version_.c_str(), renderer_.c_str());
   return true;
 }
 
@@ -140,10 +144,17 @@ bool GlesEglProvider::MakeCurrent() {
   if (!IsInitialized() || pbuffer_ == EGL_NO_SURFACE) {
     return false;
   }
-  if (eglMakeCurrent(display_, pbuffer_, pbuffer_, context_) != EGL_TRUE) {
-    REXLOG_ERROR("GLES/EGL provider: eglMakeCurrent failed (error 0x{:04X})", eglGetError());
+  const auto caller = std::this_thread::get_id();
+  if (current_thread_ != std::thread::id{} && current_thread_ != caller) {
+    std::fprintf(stderr, "GLES/EGL provider: context is owned by another thread\n");
     return false;
   }
+  if (eglMakeCurrent(display_, pbuffer_, pbuffer_, context_) != EGL_TRUE) {
+    std::fprintf(stderr, "GLES/EGL provider: eglMakeCurrent failed (error 0x%04X)\n",
+                 static_cast<unsigned int>(eglGetError()));
+    return false;
+  }
+  current_thread_ = caller;
   return true;
 }
 
@@ -151,17 +162,33 @@ bool GlesEglProvider::ClearCurrent() {
   if (display_ == EGL_NO_DISPLAY) {
     return true;
   }
-  if (eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) != EGL_TRUE) {
-    REXLOG_ERROR("GLES/EGL provider: releasing current context failed (error 0x{:04X})",
-                 eglGetError());
+  if (current_thread_ != std::this_thread::get_id()) {
+    std::fprintf(stderr, "GLES/EGL provider: context release attempted by non-owner thread\n");
     return false;
   }
+  if (eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) != EGL_TRUE) {
+    std::fprintf(stderr, "GLES/EGL provider: releasing current context failed (error 0x%04X)\n",
+                 static_cast<unsigned int>(eglGetError()));
+    return false;
+  }
+  current_thread_ = {};
   return true;
 }
 
 void GlesEglProvider::Reset() {
   if (display_ != EGL_NO_DISPLAY) {
-    eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (current_thread_ != std::thread::id{} &&
+        current_thread_ != std::this_thread::get_id()) {
+      std::fprintf(stderr,
+                   "GLES/EGL provider: refusing teardown while context is current on another thread; call ClearCurrent on its owner first\n");
+      return;
+    }
+    if (current_thread_ == std::this_thread::get_id()) {
+      if (!ClearCurrent()) {
+        std::fprintf(stderr, "GLES/EGL provider: context release failed during teardown\n");
+        return;
+      }
+    }
     if (pbuffer_ != EGL_NO_SURFACE) {
       eglDestroySurface(display_, pbuffer_);
       pbuffer_ = EGL_NO_SURFACE;
