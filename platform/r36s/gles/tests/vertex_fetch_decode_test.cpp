@@ -110,12 +110,18 @@ int main() {
   (void)integer42;
   if (!Check("32 UINT", uint32_format, integer_bytes, expected_uint32)) return 1;
 
-  GlesVertexFetchFormat invalid = float1;
-  invalid.exp_adjust = 1;
+  GlesVertexFetchFormat exponent_adjusted = float1;
+  exponent_adjusted.exp_adjust = 1;
+  const float expected_exponent_adjusted[] = {2.5f, 0.0f, 0.0f, 0.0f};
+  if (!Check("32_FLOAT exp_adjust +1", exponent_adjusted, float_bytes,
+             expected_exponent_adjusted)) return 1;
+
   float decoded[4] = {};
   std::string diagnostic;
+  GlesVertexFetchFormat invalid = float1;
+  invalid.format = VertexFormat::kUndefined;
   if (DecodeXenosVertexAttribute(invalid, float_bytes, decoded, diagnostic)) {
-    std::cerr << "non-zero exp_adjust unexpectedly accepted\n";
+    std::cerr << "undefined Xenos format unexpectedly accepted\\n";
     return 1;
   }
 
