@@ -139,3 +139,45 @@ Measured limits: SSBO bindings 70; combined shader storage blocks 35; max block 
 The driver exposes `GL_EXT_shader_pixel_local_storage`, `GL_ARM_shader_framebuffer_fetch`, `GL_OES_shader_image_atomic`, and `GL_EXT_draw_elements_base_vertex`. These are candidates for investigation, not proven replacements for Xenos EDRAM/interlock semantics.
 
 `GlesShaderLimits` now includes stage-specific SSBO limits. Vertex translation uses the measured zero limit; fragment translation uses 35. Vertex shaders requiring the upstream shared-memory SSBO helper must be routed through a vertex-stage-compatible fetch implementation (for example selective CPU staging into GLES attributes) before they can run. No real Xenos game shader has been compiled or drawn yet.
+
+
+## 10. Selective vertex fetch without vertex-stage SSBO
+
+The physical Mali-G31 probe reports GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS = 0; the GLES backend must not expose upstream XeSharedMemory SSBO loads to vertex shaders on this target.
+
+The first CPU-staged implementation is GlesVertexFetch:
+- consumes upstream Shader::VertexBinding metadata and the matching RegisterFile vertex fetch constant;
+- validates that the constant is a vertex fetch and checks the exact byte span against both the fetch-constant size and the 512 MiB guest physical shared-memory limit;
+- copies only the caller-selected [min_vertex, min_vertex + vertex_count) span, bounded by the maximum byte extent of active attributes;
+- applies the Xenos fetch endian transform to the staged dwords;
+- creates a per-binding GL_STREAM_DRAW VBO and binds parsed attributes with glVertexAttribPointer / glVertexAttribIPointer;
+- releases all per-frame VBOs in EndFrame; it never mirrors the full guest memory in GPU storage.
+
+Supported initial direct GLES attribute formats: 8_8_8_8, 2_10_10_10, 16_16, 16_16_16_16, 16-bit float pairs/quads, 32-bit scalar/pairs/quads and 32-bit float scalar/pairs/triples/quads. Formats requiring Xenos-specific shader unpacking (10_11_11, 11_11_10), exponent adjustment, negative attribute offsets and non-register destinations fail closed.
+
+The upload API requires the caller to provide a conservative vertex index range. It returns a compact stream and base_vertex = -min_vertex for indexed draw integration. This is only the stream-upload stage: the eventual command processor must derive min/max from the processed index data, preserve the guest-visible vertex index used by shader r0/index-dependent fetches, bind the correct VAO, and select glDrawElementsBaseVertex only after validating the extension and its semantics. Until that integration exists, do not describe the backend as rendering real draws.
+
+## 11. EDRAM extension assessment on the measured Mali-G31
+
+The physical probe reports both GL_EXT_shader_pixel_local_storage and GL_ARM_shader_framebuffer_fetch. A capability query module now records extension presence and the PLS storage limits / framebuffer-fetch MRT capability from the active context.
+
+### Pixel Local Storage
+
+PLS is a plausible on-chip scratch store for some per-pixel intermediate state. The extension guarantees persistence across fragment shader invocations covering the same pixel, but its contents become undefined if commands that flush the GL command stream are issued while PLS is enabled. PLS is not an arbitrary addressable 10 MiB Xenos EDRAM heap: it is per-pixel storage, has format/layout constraints, no API backing store, and the base EXT version does not permit a shader to write both PLS and ordinary user fragment outputs in the same invocation. The Mali extension list did not report GL_EXT_shader_pixel_local_storage2, so do not assume the PLS2 relaxations.
+
+Potential use: a dedicated render pass could hold a compact per-pixel blend/depth metadata representation and later resolve it to a normal attachment, if all draws and synchronization stay within the PLS lifetime. This still needs explicit handling for Xenos tile addressing, circular EDRAM ranges, multisample/sample ordering, depth/stencil, multiple render targets, format conversion and resolve operations. It is not yet a valid general EDRAM implementation.
+
+### ARM Framebuffer Fetch
+
+GL_ARM_shader_framebuffer_fetch exposes gl_LastFragColorARM for color attachment 0. The spec restricts meaningful reads to unsigned-normalized fixed-point color formats; with multisampling, the value may be an implementation-dependent combination of covered samples unless per-sample fetch is enabled. Multiple color attachments require the implementation's FRAGMENT_SHADER_FRAMEBUFFER_FETCH_MRT_ARM capability query to be true. The related depth/stencil extension is absent from the physical probe.
+
+Potential use: programmable color blending for a narrow single-sample UNORM color-target path, and possibly MRT only if the queried capability says so. It does not expose arbitrary EDRAM addresses, Xenos tile layout, all four color targets, 64-bit formats, depth/stencil, or exact per-sample data by default.
+
+### Decision
+
+Neither extension is a replacement for fragment shader interlock or a drop-in EDRAM backend. The current code only queries and classifies capabilities; it does not generate PLS/framebuffer-fetch shaders or enable those paths. Keep the full EDRAM output merger unsupported until a format/sample/depth/stencil/addressing compatibility matrix is implemented and tested against known Xenos behavior.
+
+References:
+- Khronos EXT_shader_pixel_local_storage specification: https://registry.khronos.org/OpenGL/extensions/EXT/EXT_shader_pixel_local_storage.txt
+- Khronos ARM_shader_framebuffer_fetch specification: https://registry.khronos.org/OpenGL/extensions/ARM/ARM_shader_framebuffer_fetch.txt
+- ARM Mali OpenGL ES 3.x Developer Guide, Pixel Local Storage: https://developer.arm.com/-/media/developer/Graphics%20and%20Multimedia/Developer%20Guides%20-%20PDFs/arm_mali_gpu_opengl_es_3-x_developer_guide_en.pdf
