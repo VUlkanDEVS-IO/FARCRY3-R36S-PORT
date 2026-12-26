@@ -14,23 +14,32 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install AArch64 cross toolchain
+        with:
+          submodules: recursive
+      - name: Install GCC 14 AArch64 toolchain and GLES SDK headers
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build gcc-14-aarch64-linux-gnu g++-14-aarch64-linux-gnu binutils-aarch64-linux-gnu
-      - name: Configure for RK3326 Cortex-A35
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build gcc-14-aarch64-linux-gnu g++-14-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu libgles2-mesa-dev libfmt-dev
+      - name: Configure for RK3326 Cortex-A35 and GLES bridge
         run: |
           cmake -S . -B out/probe-r36s -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=cmake/r36s-linux-aarch64.cmake \
-            -DCMAKE_BUILD_TYPE=Release
-      - name: Compile
+            -DCMAKE_BUILD_TYPE=Release \
+            -DR36S_BUILD_GLES_DRAW_BRIDGE=ON
+      - name: Compile ARM64 platform probe and Xenos GLES bridge
         run: cmake --build out/probe-r36s --verbose
-      - name: Verify output architecture
+      - name: Verify AArch64 output architecture
         run: |
           file out/probe-r36s/platform/r36s/r36s_probe
           aarch64-linux-gnu-readelf -h out/probe-r36s/platform/r36s/r36s_probe | grep -E 'Class:|Machine:'
+          file out/probe-r36s/platform/r36s/gles/CMakeFiles/r36s_xenos_gles_draw.dir/*.o
+          aarch64-linux-gnu-readelf -h out/probe-r36s/platform/r36s/gles/CMakeFiles/r36s_xenos_gles_draw.dir/*.o | grep -E 'Class:|Machine:'
       - uses: actions/upload-artifact@v4
         with:
           name: r36s-platform-probe-arm64
-          path: out/probe-r36s/platform/r36s/r36s_probe
+          path: |
+            out/probe-r36s/platform/r36s/r36s_probe
+            out/probe-r36s/platform/r36s/gles/CMakeFiles/r36s_xenos_gles_draw.dir/*.o
           if-no-files-found: error
