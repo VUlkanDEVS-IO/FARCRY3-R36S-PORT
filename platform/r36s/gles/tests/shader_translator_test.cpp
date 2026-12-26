@@ -30,14 +30,17 @@ bool ReadSpirv(const char* path, std::vector<uint32_t>& words) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 3) {
-    std::cerr << "usage: r36s_gles_shader_translator_test <vertex.spv> <fragment.spv>\n";
+  if (argc != 5) {
+    std::cerr << "usage: r36s_gles_shader_translator_test <vertex.spv> <fragment.spv> <vertex-image.spv> <fragment-image.spv>\n";
     return 2;
   }
 
   std::vector<uint32_t> vertex_words;
   std::vector<uint32_t> fragment_words;
-  if (!ReadSpirv(argv[1], vertex_words) || !ReadSpirv(argv[2], fragment_words)) {
+  std::vector<uint32_t> vertex_image_words;
+  std::vector<uint32_t> fragment_image_words;
+  if (!ReadSpirv(argv[1], vertex_words) || !ReadSpirv(argv[2], fragment_words) ||
+      !ReadSpirv(argv[3], vertex_image_words) || !ReadSpirv(argv[4], fragment_image_words)) {
     return 2;
   }
 
@@ -94,6 +97,31 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  std::cout << "GLSL ES 3.20 translation passed: UBO and separate image/sampler remaps verified\n";
+  rex::graphics::gles::GlesTranslatedShader vertex_image;
+  if (translator.Translate(vertex_image_words, spv::ExecutionModelVertex, limits,
+                            vertex_image, diagnostic)) {
+    std::cerr << "vertex storage image was accepted despite the measured zero stage limit\n";
+    return 1;
+  }
+  if (diagnostic.find("resource binding limit exceeded") == std::string::npos) {
+    std::cerr << "vertex storage image failed for an unexpected reason: " << diagnostic << '\n';
+    return 1;
+  }
+
+  rex::graphics::gles::GlesTranslatedShader fragment_image;
+  if (!translator.Translate(fragment_image_words, spv::ExecutionModelFragment, limits,
+                            fragment_image, diagnostic)) {
+    std::cerr << "fragment storage image translation failed: " << diagnostic << '\n';
+    return 1;
+  }
+  if (fragment_image.bindings.size() != 1 ||
+      fragment_image.bindings[0].kind !=
+          rex::graphics::gles::GlesShaderResourceKind::kStorageImage ||
+      fragment_image.bindings[0].gl_binding != 0) {
+    std::cerr << "fragment storage image binding remap is incorrect\n";
+    return 1;
+  }
+
+  std::cout << "GLSL ES 3.20 translation passed: UBO, sampler, and stage-specific image limits verified\n";
   return 0;
 }
