@@ -1,5 +1,19 @@
 include(FetchContent)
 
+# EGL/GLES provider used by the runtime GPU worker. It currently supports a
+# real headless GLES 3.2 context; surface presentation remains explicitly gated.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl)
+pkg_check_modules(GLESV2 REQUIRED IMPORTED_TARGET glesv2)
+add_library(r36s_gles_egl_provider STATIC egl_provider.cpp)
+target_compile_features(r36s_gles_egl_provider PUBLIC cxx_std_23)
+target_include_directories(r36s_gles_egl_provider PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+)
+target_compile_options(r36s_gles_egl_provider PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(r36s_gles_egl_provider PUBLIC PkgConfig::EGL PkgConfig::GLESV2)
+
 # Pinned Khronos SPIRV-Cross release. Build only the static GLSL backend needed
 # to translate upstream Xenos SPIR-V into GLES 3.2 shader source.
 set(SPIRV_CROSS_STATIC ON CACHE BOOL "" FORCE)

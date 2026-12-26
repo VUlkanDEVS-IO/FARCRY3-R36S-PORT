@@ -40,6 +40,6 @@ jobs:
             -DR36S_BUILD_GLES_DRAW_BRIDGE=ON \
             -DR36S_BUILD_SDL_GLES_CONTEXT=ON
       - name: Compile GLES adapters and SDL3 context layer
-        run: cmake --build build-gles --target r36s_xenos_gles_draw r36s_gles_shader_translator_test r36s_sdl_gles_context r36s_gles_version_test r36s_gles_shader_program_test r36s_gles_limits_test --verbose
+        run: cmake --build build-gles --target r36s_gles_egl_provider r36s_xenos_gles_draw r36s_gles_shader_translator_test r36s_sdl_gles_context r36s_gles_version_test r36s_gles_shader_program_test r36s_gles_limits_test --verbose
       - name: Run SPIR-V translation and GLES version regressions
         run: ctest --test-dir build-gles --output-on-failure

@@ -83,3 +83,15 @@ CritÃ©rio: runtime consegue inicializar e encerrar o provider GLES sem Vulkan; C
 ## PrÃ³xima unidade de trabalho
 
 A primeira alteraÃ§Ã£o de cÃ³digo deve ser o provider EGL/GLES, porque o runtime precisa de um contexto gerenciado e de um `GraphicsProvider` antes que o command processor possa ser instanciado com seguranÃ§a. Em paralelo, preparar o `GlesCommandProcessor` para receber o contexto/provider e os componentes existentes, sem stubs de sucesso.
+
+## Progresso do provider EGL (26/12/2026)
+
+Foi adicionada a primeira implementação real do provider EGL/GLES em platform/r36s/gles/egl_provider.*:
+
+- cria display EGL, priorizando EGL_MESA_platform_surfaceless quando disponível e usando EGL_DEFAULT_DISPLAY como fallback;
+- escolhe config pbuffer GLES 3 e exige contexto OpenGL ES 3.2;
+- cria pbuffer 1x1 para o caminho headless e permite transferir o contexto para o worker com MakeCurrent / ClearCurrent;
+- consulta e registra versão EGL, versão GLES e renderer reais;
+- falha explicitamente quando with_presentation=true; não retorna Presenter ou ImmediateDrawer fictícios.
+
+O target r36s_gles_egl_provider foi incluído no CMake e no workflow de CI. Esta etapa fornece o contexto headless gerenciado que o futuro GlesCommandProcessor poderá tornar current em SetupContext. Ainda não está conectado ao GraphicsSystem e não habilita apresentação SDL/EGL. A próxima etapa é validar o target em CI e então implementar GlesGraphicsSystem + GlesCommandProcessor, mantendo a seleção GLES explícita.
