@@ -1,0 +1,141 @@
+# FARCRY3-R36S-PORT — baseline técnico consolidado
+Data da consolidação: 2026-12-25
+
+## 1. Estado executivo
+
+O projeto é uma adaptação experimental de Far Cry 3 (Xbox 360) para Linux AArch64 no R36S/ArkOS, usando a recompilação estática PowerPC→C++ do fc3-nx/ReXGlue. **Não existe ainda runtime completo nem build jogável para o R36S.** Os testes CI existentes demonstram cross-compilation, testes CPU e integração parcial; não equivalem a execução física do jogo.
+
+Objetivo final: executar como port nativo do ArkOS/EmulationStation, com launcher em `/roms/ports/`, sem substituir o sistema operacional e sem exigir remoção do microSD.
+
+## 2. Repositório e referências Git
+
+- Repositório: https://github.com/VUlkanDEVS-IO/FARCRY3-R36S-PORT
+- Branch padrão: `main`
+- HEAD de `main` nesta auditoria: `5a67ffd79bbe06375bf4689d158e62d0e74713dc` (18/12/2026).
+- Submódulo: `upstream/fc3-nx`
+- Commit upstream fixado: `fd4f80cce3f96b0114d3977679c3a046ba0fae0f`.
+- Branches encontradas:
+  - `main`: `5a67ffd79bbe06375bf4689d158e62d0e74713dc`.
+  - `r36s/gles-backend-architecture`: `92f0d6e60c091dd1e56bbeb9746b130f31b3749c`; é descendente de main (8 commits à frente, 0 atrás) e contém a documentação/ponte inicial GLES. **É a melhor base técnica atual para continuar o backend**, sem afirmar que já seja o port completo.
+  - `r36s/bring-up`: `18e8fb6b57face911b0532304a6bb8cdd31de258`; divergiu de main (9 à frente e 9 atrás), com probe SDL3 adicional.
+  - `feature/arkos-launcher-package`: `9f3aa6342afc74a80255791cf3812e7e9fa9a18a`; divergiu de main (91 à frente e 5 atrás). Contém launcher/config de ArkOS, probes Vulkan/KMS, experimentos PanVK/MaliSX2 e documentação de ABI. Não fazer merge cego: revisar e selecionar commits/arquivos porque há divergência e experimentos com pressupostos antigos.
+- Regra: não apagar branches nem mover refs/force-push. Fazer integração por revisão/merge seletivo e preservar histórico.
+
+## 3. Estrutura comprovada em main
+
+- `.github/workflows/`: probes ARM64, runtime graphics, triângulo GLES e teste PM4→GLES.
+- `cmake/r36s-linux-aarch64.cmake`: toolchain Linux AArch64/Cortex-A35.
+- `docs/DEVICE-PROBE.md`, `docs/R36S-PORTING-PLAN.md`, `docs/UPSTREAM-BASE.md`.
+- `platform/r36s/r36s_probe.cpp`: diagnóstico de CPU/RAM/DRM/SDL3/Vulkan.
+- `platform/r36s/sdl3_gl_probe.cpp`: probe SDL3/GL.
+- `platform/r36s/gles_triangle_fps.cpp`: teste de apresentação GLES.
+- `platform/r36s/pm4_gles_translation_test.cpp`: teste CPU de mapeamento PM4 DRAW_INDX_2 para topologias GLES; não é renderer de produção.
+- A branch GLES acrescenta `platform/r36s/gles/draw_bridge.{h,cpp}` e CMake. A ponte consome o `PrimitiveProcessor` upstream e emite draw calls GLES para topologias suportadas, mas ainda não implementa uma classe completa `CommandProcessor::IssueDraw`, provider real de índices, vertex fetch, shaders, recursos nem registro do backend.
+
+## 4. Hardware e ambiente do R36S — leitura SSH real em 25/12/2026
+
+Conexão read-only via Paramiko 5.1.0 a partir do PC foi estabelecida com sucesso. Dados retornados pelo aparelho:
+
+- Kernel: Linux `4.4.189`, AArch64.
+- Identificação reportada: `GameConsole R36S Soy Sauce Panel 5`.
+- RAM: 918 MiB total, 144 MiB usados, 548 MiB livres, 751 MiB disponíveis; swap 1 GiB.
+- GLIBC: `2.30`.
+- Armazenamento: raiz 11 GiB com 2.8 GiB livres; `/roms` 19 GiB com 1.6 GiB livres (92% ocupado).
+- Nós: `/dev/mali0`, `/dev/dri/card0`, `/dev/dri/renderD128`, `/dev/fb0`; dispositivos de input `event0..event4`.
+- Usuário de execução `ark` está nos grupos `video` e `input`.
+- Bibliotecas: SDL2 2.0.10, SDL3 (`libSDL3.so.0.4.16`), EGL, GLESv2; também foram encontrados userspace Mali proprietário Bifrost G31 e `panfrost_dri.so`.
+- O EGL/GLES do sistema resolve para `libmali-bifrost-g31-rxp0-wayland-gbm.so`; existe também variante `...rxp0-gbm.so` em `/usr/local/lib`.
+- Vulkan: `libvulkan.so.1.1.114` está instalado, mas `/etc/vulkan/icd.d` estava vazio e não foi encontrado manifest ICD funcional. A presença do loader NÃO prova que exista dispositivo Vulkan utilizável.
+- `/usr/share/glvnd/egl_vendor.d/50_mesa.json` é configuração de vendor EGL, não um ICD Vulkan.
+- O teste de inventário atual não executou `vkCreateInstance`, `vkEnumeratePhysicalDevices`, criação de device, superfície ou swapchain. Vulkan permanece não validado.
+- Histórico documentado na branch de arquitetura: SDL3 criou contexto OpenGL ES 3.2 com renderer Mali-G31 e apresentou triângulo 640×480 em teste anterior. Isso comprova apenas o caminho básico SDL3/GLES naquele teste, não o renderer Xenos. Repetir o teste usando o estado atual e guardar log.
+
+## 5. Decisão de arquitetura gráfica
+
+Não trocar Vulkan por GLES por uma simples flag, nem declarar qualquer backend funcional por causa de bibliotecas presentes.
+
+Trilha Vulkan:
+1. Usar probe ARM64 isolado para identificar loader/ICD, API, GPU, extensões/features, filas e criação de device.
+2. Confirmar a superfície KMSDRM/DRM e swapchain/present no modo real do ArkOS. O presenter upstream documentado cobre XCB/Wayland; launcher ArkOS usa SDL KMSDRM, portanto WSI é um bloqueio separado.
+3. Conferir recursos obrigatórios do Xenos Vulkan (incluindo Vulkan 1.3/dynamic rendering, storage atomics e requisitos de compute/shader) contra o ICD real.
+4. A branch `feature/arkos-launcher-package` documenta MaliSX2 0.7.1, PanVK/kbase e probes privados. O teste anterior do MaliSX2 falhou com dependência GLIBC 2.32+ no sistema GLIBC 2.30; há investigação de loader privado `/opt/glibc-2.42`, mas não assumir que funcione. PanVK para kbase é experimental e a WSI documentada era X11/Wayland, não KMSDRM pronto.
+5. Não instalar drivers, alterar /lib ou /usr/lib, symlinks globais, kernel, nem configuração persistente do ArkOS para experimentar.
+
+Trilha GLES:
+- É um backend alternativo de engenharia, não um fallback automático.
+- Preservar parser/dispatcher PM4 e `PrimitiveProcessor` originais; implementar o renderer concreto e `IssueDraw`, sem duplicar parser.
+- Faltam vertex/index fetch com validação de memória guest, estado Xenos→GLES, shader microcode Xenos→GLSL ES 3.20, texturas/samplers, tiled formats, eDRAM/render targets/FBO/resolves/MSAA, sincronização, cache e lifecycle de recursos.
+- GLES 3.2 não substitui automaticamente compute, atomics, interlock e outras operações do renderer Vulkan. Definir equivalências/fallbacks explicitamente.
+
+**Próxima decisão deve vir do probe Vulkan físico e do teste KMSDRM; depois comparar custo/risco com continuar o backend GLES já iniciado.** Não declarar vitória antecipada de nenhuma trilha.
+
+## 6. Runtime, boot e codegen
+
+- O upstream é um port para Nintendo Switch/PC, não um port Linux ARM64 pronto.
+- O SDK tem caminho Linux ARM64, mas a adaptação requer Clang 18+ conforme auditoria da branch de adaptação; toolchain GCC simples não é suficiente para o SDK.
+- Separar rigorosamente: ferramentas/codegen ReXGlue em host x86_64; runtime e C++ gerado cross-compilados para AArch64 com sysroot ArkOS. Nunca exigir codegen no R36S.
+- O XEX, dados do jogo e `app/generated/` não estão no Git; o build da aplicação não pode ser concluído sem dados locais legítimos e codegen do usuário.
+- Manter `fc3_BUILD_NATIVE_RENDERER=OFF` inicialmente: hooks em `app/src/me` herdados de outro título usam endereços D3D que não são válidos para Far Cry 3.
+- Contexto de boot recuperado dos chats: houve um fault de memória guest em `0x13C`; um workaround permitiu avançar além desse ponto no PC, mas o bloqueio posterior foi acesso a `update:\\patch.dat` / `XamShowDirtyDiscErrorUI`. Isso não implementa despacho real de threads do kernel Xbox 360 e não comprova boot funcional no R36S nem gameplay.
+- Continuam pendentes imports/serviços HLE Xbox 360, threads, sincronização/eventos/timers, filesystem/patch handling, áudio, input, streaming e integração de runtime.
+
+## 7. Launcher e pacote ArkOS
+
+A branch `feature/arkos-launcher-package` contém uma primeira proposta:
+- `farcry3.sh` e estrutura `farcry3/runtime/farcry3`, `farcry3/game/`, `farcry3/config/r36s.ini`.
+- Config de referência: 640×480, SDL3/KMSDRM, escala 0.50, 30 FPS, orçamento inicial 384 MiB runtime, 96 MiB texture cache e 32 MiB shader cache.
+- Contrato CLI planejado: `farcry3 --game-dir ... --config ... --log ...`.
+- Isso é scaffolding de launcher/config, não pacote funcional: executável runtime ainda pendente. A branch não está integrada a main nem à branch GLES.
+- Destino final acordado nos chats: instalação como port em `/roms/ports/FARCRY3` com launcher `.sh`; não mexer no ArkOS como sistema operacional.
+- Fazer backup antes de qualquer instalação/atualização no aparelho. Espaço livre em /roms é limitado (1.6 GiB na leitura atual).
+
+## 8. CI e evidência
+
+Na consulta às Actions, os workflows mais recentes em 18/12/2026 mostravam:
+- runtime graphics probe: sucesso;
+- PM4 DRAW_INDX_2→GLES: sucesso;
+- GLES triangle/FPS: sucesso;
+- ARM64 platform probe: sucesso;
+- GLES draw bridge compile: falha nos runs 1 e 2.
+Sucesso de CI aqui significa build/teste em runner, não execução física na Mali-G31. O teste PM4 é CPU-side; o bridge compile falhou no run listado. Revalidar estado atual antes de usar esses resultados como baseline de build.
+
+## 9. Restrições e segurança
+
+- Não distribuir nem commitar XEX, ISO, STFS/FAT, dados extraídos, assets, shaders extraídos ou código gerado proprietário.
+- Usar apenas cópia legítima local do usuário; manter dados do jogo fora do repositório.
+- Não remover/formatar SD, não substituir ArkOS, não instalar pacotes globais nem modificar kernel/drivers globais.
+- Preferir Paramiko para SSH/SFTP. Diagnóstico read-only primeiro; backup antes de escrita no R36S.
+- Não declarar boot, gameplay, FPS, estabilidade ou renderer físico sem log/captura real do aparelho.
+
+## 10. Backlog priorizado
+
+### P0 — fechar baseline gráfico no hardware
+- [ ] Obter/compilar o probe Vulkan ARM64 da branch de probes e executá-lo no R36S.
+- [ ] Determinar se há ICD, API version, GPU, features e fila compatíveis com Xenos.
+- [ ] Testar KMSDRM/WSI de forma controlada; teste de surface não basta, provar swapchain/acquire/submit/present/restore.
+- [ ] Reexecutar SDL3 GLES 3.2/triângulo no hardware e guardar GL_VERSION, GL_RENDERER, GL errors, FPS e logs.
+- [ ] Não interromper EmulationStation sem janela de manutenção explícita; qualquer teste que tome KMS master exige plano de restauração.
+
+### P1 — consolidar branches e build
+- [ ] Manter `r36s/gles-backend-architecture` como branch de trabalho inicial (descendente de main).
+- [ ] Revisar commits/arquivos da branch `feature/arkos-launcher-package`; portar seletivamente docs/probes/launcher para uma branch integrada, sem merge cego.
+- [ ] Corrigir CI `r36s-gles-draw-bridge` e confirmar compilação contra headers reais do submódulo fixado.
+- [ ] Corrigir toolchain para Clang 18+, sysroot ArkOS e separação host/target.
+- [ ] Produzir build Linux ARM64 mínimo que linka SDL3/EGL/GLES ou Vulkan conforme decisão, sem exigir dados do jogo.
+
+### P2 — runtime Xenos e Xbox 360
+- [ ] Fechar matriz de imports/HLE e serviços usados pelo boot.
+- [ ] Resolver threads, eventos, timers, sincronização e filesystem/patch.
+- [ ] Completar backend GPU escolhido e tradutor de shaders.
+- [ ] Integrar áudio, controles, streaming, memória e telemetria.
+- [ ] Testar boot com dados locais e avançar até gameplay com logs reproduzíveis.
+
+### P3 — distribuição
+- [ ] Integrar launcher ArkOS validado.
+- [ ] Criar pacote instalável e atualizador seguro em `/roms/ports/FARCRY3`.
+- [ ] Validar rollback, logs, saves/cache persistentes e desinstalação.
+- [ ] Só publicar build quando houver evidência de execução real no R36S.
+
+## 11. Próxima ação concreta
+
+Retomar na branch `r36s/gles-backend-architecture` e fechar o gate físico de GPU antes de escrever mais abstrações: preparar/obter o binário Vulkan probe compatível com GLIBC 2.30, transferir via Paramiko para `/tmp`, executar primeiro o probe read-only de loader/ICD/device/features/queues e salvar log. Em paralelo, preparar o probe SDL3 GLES sem interromper EmulationStation. Com esses resultados, escolher uma trilha e implementar o próximo componente real; não voltar a produzir testes visuais isolados como substituto de integração Xenos.
