@@ -96,10 +96,21 @@ jobs:
             -DREXGLUE_USE_D3D12=OFF \
             -DREXGLUE_ENABLE_TRACY=OFF \
             -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
-            -DSPIRV_CROSS_ROOT="${SPIRV_CROSS_PREFIX}"
+            -DSPIRV_CROSS_ROOT="${SPIRV_CROSS_PREFIX}" \
+            -DREXGLUE_GLES_FIXTURE_TEST=ON
 
       - name: Compile the runtime-loaded Xenos GLES plugin
         run: cmake --build build-r36s-gles-plugin --target rexgpu-xenos --parallel 2 --verbose
+
+      - name: Run real Xenos vertex-fetch microcode fixture analyzer
+        run: |
+          clang++-18 -std=c++23 -Wall -Wextra -Wpedantic \
+            platform/r36s/gles/tests/vertex_fetch_fixture_loader_test.cpp \
+            -ldl -o /tmp/xenos_vertex_fetch_fixture_test
+          LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/upstream/fc3-nx/sdk/out/linux-arm64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+            /tmp/xenos_vertex_fetch_fixture_test \
+            "${GITHUB_WORKSPACE}/upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so" \
+            "${GITHUB_WORKSPACE}/platform/r36s/gles/fixtures/xenos_vertex_fetch_direct_r0x.ucode"
 
       - name: Verify plugin architecture and linked GLES dependencies
         run: |
