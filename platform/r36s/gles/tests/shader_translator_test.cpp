@@ -1,6 +1,7 @@
 #include "shader_translator.h"
 
 #include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <iterator>
