@@ -4,8 +4,8 @@
 add_library(r36s_xenos_gles_draw OBJECT
     draw_bridge.cpp
 )
-# Upstream shader headers use std::endian (C++20).
-target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_20)
+# Upstream shader headers use std::endian (C++23).
+target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
 target_include_directories(r36s_xenos_gles_draw PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
