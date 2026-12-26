@@ -21,6 +21,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(spirv_cross)
 
+# glslang-dev installs SPIRV/SpvBuilder.h beneath /usr/include/glslang.
+# The pinned upstream Xenos SPIR-V translator includes it as <SPIRV/...>.
+find_path(R36S_GLSLANG_SPIRV_INCLUDE_DIR
+    NAMES SPIRV/SpvBuilder.h
+    PATH_SUFFIXES glslang
+    REQUIRED
+)
+
 # Standalone shader translator so its SPIR-V -> GLSL path can be unit-tested.
 add_library(r36s_gles_shader_translator STATIC shader_translator.cpp)
 target_compile_features(r36s_gles_shader_translator PUBLIC cxx_std_23)
@@ -40,6 +48,7 @@ target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
 target_include_directories(r36s_xenos_gles_draw PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+    ${R36S_GLSLANG_SPIRV_INCLUDE_DIR}
 )
 target_compile_options(r36s_xenos_gles_draw PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(r36s_xenos_gles_draw PRIVATE r36s_gles_shader_translator)
@@ -151,6 +160,7 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
         target_include_directories(r36s_gles_limits_test PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+            ${R36S_GLSLANG_SPIRV_INCLUDE_DIR}
         )
         target_link_libraries(r36s_gles_limits_test PRIVATE SDL3::SDL3 r36s_gles_shader_translator)
         add_test(NAME r36s_gles_limits COMMAND r36s_gles_limits_test)
@@ -160,6 +170,7 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
         target_include_directories(r36s_gles_shader_program_test PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+            ${R36S_GLSLANG_SPIRV_INCLUDE_DIR}
         )
         target_sources(r36s_gles_shader_program_test PRIVATE xenos_shader_pipeline.cpp)
         target_link_libraries(r36s_gles_shader_program_test PRIVATE
