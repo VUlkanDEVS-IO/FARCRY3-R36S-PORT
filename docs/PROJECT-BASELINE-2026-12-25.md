@@ -271,7 +271,7 @@ The branch now contains a first bounded CPU-staging path:
 - Host GLES compile/translation regression run #61 passed on commit `38a92e9c043315ce107dc8056820812d2940779e`, including the new VBO and EDRAM capability source files.
 - Host run #74 passed on commit `e90305fd4d69a57f64f8948966265c502d69dc5d`, including the index-range scanner and corrected base-vertex/index-bias handling.
 - ARM64 cross-compile run #102 passed on commit `e90305fd4d69a57f64f8948966265c502d69dc5d`.
-- The subsequent 24-bit index normalization and allocation hardening are being validated in host run #78 and ARM64 run #106; final status pending.
+- 24-bit index normalization, allocation hardening and explicit result-register -> GLES input-location mapping passed host run #81 and ARM64 run #109 on commit `ce1adf942693c71aab18336de25db7de4f230170`.
 - The extended physical EGL/GLES probe (including PLS size and ARM framebuffer-fetch MRT query) compiled successfully in workflow run #7; artifact SHA-256 `00d479639cb49fdc542e13432cac4a51b9ee2e384be592375acfe27f5e45263d`. Physical execution is pending the Desktop Commander review action for the read-only Paramiko transfer/run.
 
 No Far Cry 3 Xenos shader has yet been compiled by Mali, and no real game draw, boot or gameplay has been validated.
