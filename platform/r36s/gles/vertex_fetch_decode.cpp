@@ -94,6 +94,27 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
     diagnostic = "null vertex data or non-zero Xenos exponent adjustment";
     return false;
   }
+  switch (format.format) {
+    case xenos::VertexFormat::k_8_8_8_8:
+    case xenos::VertexFormat::k_2_10_10_10:
+    case xenos::VertexFormat::k_10_11_11:
+    case xenos::VertexFormat::k_11_11_10:
+    case xenos::VertexFormat::k_16_16:
+    case xenos::VertexFormat::k_16_16_16_16:
+    case xenos::VertexFormat::k_16_16_FLOAT:
+    case xenos::VertexFormat::k_16_16_16_16_FLOAT:
+    case xenos::VertexFormat::k_32:
+    case xenos::VertexFormat::k_32_32:
+    case xenos::VertexFormat::k_32_32_32_32:
+    case xenos::VertexFormat::k_32_FLOAT:
+    case xenos::VertexFormat::k_32_32_FLOAT:
+    case xenos::VertexFormat::k_32_32_32_FLOAT:
+    case xenos::VertexFormat::k_32_32_32_32_FLOAT:
+      break;
+    default:
+      diagnostic = "unsupported Xenos vertex format for CPU attribute decoding";
+      return false;
+  }
   const uint32_t component_count =
       static_cast<uint32_t>(xenos::GetVertexFormatComponentCount(format.format));
   const uint32_t used = format.used_components;
