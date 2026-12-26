@@ -121,19 +121,31 @@ bool GlesShaderTranslator::Translate(std::span<const uint32_t> spirv,
             : expected_stage == spv::ExecutionModelFragment
                   ? limits.fragment_storage_buffer_bindings
                   : limits.storage_buffer_bindings;
+    const uint32_t stage_texture_limit =
+        expected_stage == spv::ExecutionModelVertex
+            ? limits.vertex_texture_units
+            : expected_stage == spv::ExecutionModelFragment
+                  ? limits.fragment_texture_units
+                  : limits.texture_units;
+    const uint32_t stage_image_limit =
+        expected_stage == spv::ExecutionModelVertex
+            ? limits.vertex_image_units
+            : expected_stage == spv::ExecutionModelFragment
+                  ? limits.fragment_image_units
+                  : limits.image_units;
     if (!RemapResources(uniform_buffers, compiler, GlesShaderResourceKind::kUniformBuffer,
                         limits.uniform_buffer_bindings, output.bindings, diagnostic) ||
         !RemapResources(storage_buffers, compiler, GlesShaderResourceKind::kStorageBuffer,
                         stage_storage_limit, output.bindings, diagnostic) ||
         !RemapResources(storage_images, compiler, GlesShaderResourceKind::kStorageImage,
-                        limits.image_units, output.bindings, diagnostic)) {
+                        stage_image_limit, output.bindings, diagnostic)) {
       return false;
     }
 
     std::unordered_set<uint32_t> combined_ids;
     uint32_t texture_binding = 0;
     for (const auto& combined : compiler.get_combined_image_samplers()) {
-      if (texture_binding >= limits.texture_units) {
+      if (texture_binding >= stage_texture_limit) {
         diagnostic = "GL texture-unit limit exceeded by combined image samplers";
         return false;
       }
@@ -161,7 +173,7 @@ bool GlesShaderTranslator::Translate(std::span<const uint32_t> spirv,
     const size_t first_standalone_binding = output.bindings.size();
     if (!RemapResources(standalone_sampled_images, compiler,
                         GlesShaderResourceKind::kSampledImage,
-                        limits.texture_units - texture_binding, output.bindings, diagnostic)) {
+                        stage_texture_limit - texture_binding, output.bindings, diagnostic)) {
       return false;
     }
     for (size_t i = first_standalone_binding; i < output.bindings.size(); ++i) {
