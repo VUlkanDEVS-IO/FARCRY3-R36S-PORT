@@ -1,12 +1,17 @@
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
+#include <vector>
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl32.h>
 
 #include "../shader_program.h"
+#include "../shader_limits.h"
 
 namespace {
 
@@ -25,6 +30,17 @@ EGLDisplay CreateSurfacelessDisplay() {
   return eglGetDisplay(EGL_DEFAULT_DISPLAY);
 }
 
+bool ReadSpirv(const char* path, std::vector<uint32_t>& words) {
+  std::ifstream file(path, std::ios::binary);
+  if (!file) return false;
+  std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
+  if (bytes.empty() || (bytes.size() % sizeof(uint32_t)) != 0) return false;
+  words.resize(bytes.size() / sizeof(uint32_t));
+  std::memcpy(words.data(), bytes.data(), bytes.size());
+  return true;
+}
+
 bool Check(bool condition, const char* message) {
   if (condition) {
     return true;
@@ -35,7 +51,11 @@ bool Check(bool condition, const char* message) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc != 3) {
+    std::cerr << "usage: r36s_gles_shader_program_test <vertex.spv> <fragment.spv>\\n";
+    return 2;
+  }
   EGLDisplay display = CreateSurfacelessDisplay();
   if (display == EGL_NO_DISPLAY) {
     std::cout << "SKIP: no EGL display available\n";
@@ -190,6 +210,73 @@ void main() {
 
   cache.Clear();
   if (!Check(cache.size() == 0, "Clear did not empty the program cache")) {
+    eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroyContext(display, context);
+    eglDestroySurface(display, surface);
+    eglTerminate(display);
+    return 1;
+  }
+
+  // Exercise the complete pipeline: real SPIR-V fixtures -> SPIRV-Cross ->
+  // GLSL ES 3.20 -> GLES compile/link -> program cache.
+  std::vector<uint32_t> vertex_spirv;
+  std::vector<uint32_t> fragment_spirv;
+  if (!Check(ReadSpirv(argv[1], vertex_spirv), "could not read vertex SPIR-V fixture") ||
+      !Check(ReadSpirv(argv[2], fragment_spirv), "could not read fragment SPIR-V fixture")) {
+    eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroyContext(display, context);
+    eglDestroySurface(display, surface);
+    eglTerminate(display);
+    return 1;
+  }
+
+  rex::graphics::gles::SdlGlesCapabilities queried_caps;
+  glGetIntegerv(GL_MAX_UNIFORM_BUFFER_BINDINGS, &queried_caps.max_uniform_buffer_bindings);
+  glGetIntegerv(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS, &queried_caps.max_vertex_texture_units);
+  glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &queried_caps.max_fragment_texture_units);
+  glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &queried_caps.max_combined_texture_units);
+  glGetIntegerv(GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &queried_caps.max_vertex_storage_blocks);
+  glGetIntegerv(GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS, &queried_caps.max_fragment_storage_blocks);
+  glGetIntegerv(GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS, &queried_caps.max_combined_storage_blocks);
+  glGetIntegerv(GL_MAX_IMAGE_UNITS, &queried_caps.max_image_units);
+  glGetIntegerv(GL_MAX_VERTEX_IMAGE_UNIFORMS, &queried_caps.max_vertex_image_uniforms);
+  glGetIntegerv(GL_MAX_FRAGMENT_IMAGE_UNIFORMS, &queried_caps.max_fragment_image_uniforms);
+  auto limits = rex::graphics::gles::MakeGlesShaderLimits(queried_caps);
+  // The fixtures need one UBO and one combined sampled image. The resource
+  // limits are taken from this active software GLES context rather than fixed
+  // desktop GL assumptions.
+  rex::graphics::gles::GlesShaderTranslator translator;
+  rex::graphics::gles::GlesTranslatedShader translated_vertex;
+  rex::graphics::gles::GlesTranslatedShader translated_fragment;
+  if (!Check(translator.Translate(vertex_spirv, spv::ExecutionModelVertex, limits,
+                                 translated_vertex, diagnostic),
+             diagnostic.c_str()) ||
+      !Check(translator.Translate(fragment_spirv, spv::ExecutionModelFragment, limits,
+                                 translated_fragment, diagnostic),
+             diagnostic.c_str())) {
+    eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroyContext(display, context);
+    eglDestroySurface(display, surface);
+    eglTerminate(display);
+    return 1;
+  }
+
+  GLuint translated_program = 0;
+  const rex::graphics::gles::GlesProgramKey translated_key{0xF00D, 0x31, 0xBEEF, 0x41};
+  if (!Check(cache.GetOrCreate(translated_key, translated_vertex, translated_fragment,
+                               translated_program, diagnostic),
+             diagnostic.c_str()) ||
+      !Check(translated_program != 0, "translated Xenos-path program returned handle zero")) {
+    cache.Clear();
+    eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroyContext(display, context);
+    eglDestroySurface(display, surface);
+    eglTerminate(display);
+    return 1;
+  }
+
+  cache.Clear();
+  if (!Check(cache.size() == 0, "translated shader program cache cleanup failed")) {
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroyContext(display, context);
     eglDestroySurface(display, surface);
