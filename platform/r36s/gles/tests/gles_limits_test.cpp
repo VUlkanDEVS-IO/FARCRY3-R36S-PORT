@@ -2,6 +2,7 @@
 #include <string>
 
 #include "../shader_limits.h"
+#include "../spirv_features.h"
 
 namespace {
 bool Check(bool value, const char* message) {
@@ -29,6 +30,19 @@ int main() {
       "GL_OES_shader_image_atomic"};
 
   const auto limits = rex::graphics::gles::MakeGlesShaderLimits(caps);
+
+  const auto spirv_features =
+      rex::graphics::gles::MakeGlesSpirvFeatures(caps);
+  if (!Check(spirv_features.full_draw_index_uint32,
+             "GLES 3.x must enable 32-bit index support") ||
+      !Check(!spirv_features.vertex_pipeline_stores_and_atomics,
+             "Mali vertex storage/atomics must be disabled") ||
+      !Check(spirv_features.fragment_stores_and_atomics,
+             "reported fragment storage resources should be enabled") ||
+      !Check(!spirv_features.fragment_shader_sample_interlock,
+             "Mali fragment interlock must remain disabled")) {
+    return 1;
+  }
   if (!Check(limits.uniform_buffer_bindings == 72, "UBO binding limit was not propagated") ||
       !Check(limits.storage_buffer_bindings == 35, "combined SSBO limit was not propagated") ||
       !Check(limits.vertex_storage_buffer_bindings == 0,
