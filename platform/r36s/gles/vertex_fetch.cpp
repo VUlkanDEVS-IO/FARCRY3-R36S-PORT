@@ -22,6 +22,9 @@ uint16_t ReadU16(const uint8_t* p) {
 }
 
 int32_t SignExtend(uint32_t value, uint32_t width) {
+  if (width == 32) {
+    return static_cast<int32_t>(value);
+  }
   const uint32_t sign = UINT32_C(1) << (width - 1);
   const uint32_t mask = (UINT32_C(1) << width) - 1;
   value &= mask;
@@ -86,6 +89,26 @@ float DecodeIntegerComponent(uint32_t raw, uint32_t width, bool is_signed,
 }
 
 uint32_t FormatNeededBytes(const ParsedVertexFetchInstruction& fetch) {
+  switch (fetch.attributes.data_format) {
+    case xenos::VertexFormat::k_8_8_8_8:
+    case xenos::VertexFormat::k_2_10_10_10:
+    case xenos::VertexFormat::k_10_11_11:
+    case xenos::VertexFormat::k_11_11_10:
+    case xenos::VertexFormat::k_16_16:
+    case xenos::VertexFormat::k_16_16_16_16:
+    case xenos::VertexFormat::k_16_16_FLOAT:
+    case xenos::VertexFormat::k_16_16_16_16_FLOAT:
+    case xenos::VertexFormat::k_32:
+    case xenos::VertexFormat::k_32_32:
+    case xenos::VertexFormat::k_32_32_32_32:
+    case xenos::VertexFormat::k_32_FLOAT:
+    case xenos::VertexFormat::k_32_32_FLOAT:
+    case xenos::VertexFormat::k_32_32_32_FLOAT:
+    case xenos::VertexFormat::k_32_32_32_32_FLOAT:
+      break;
+    default:
+      return 0;
+  }
   const uint32_t needed_words =
       xenos::GetVertexFormatNeededWords(fetch.attributes.data_format,
                                         fetch.result.GetUsedResultComponents());
@@ -224,8 +247,9 @@ bool GlesVertexFetch::DescribeAttribute(
     uint32_t output_attribute_index, GlesVertexAttribute& output,
     std::string& diagnostic) {
   const auto& fetch = source.fetch_instr;
-  if (fetch.attributes.offset < 0 || fetch.attributes.exp_adjust != 0) {
-    diagnostic = "negative vertex attribute offset or exponent adjustment is unsupported";
+  if (fetch.attributes.offset < 0 || fetch.attributes.exp_adjust != 0 ||
+      fetch.attributes.is_index_rounded) {
+    diagnostic = "negative vertex attribute offset, index rounding, or exponent adjustment is unsupported";
     return false;
   }
   if (fetch.result.storage_target != InstructionStorageTarget::kRegister ||
