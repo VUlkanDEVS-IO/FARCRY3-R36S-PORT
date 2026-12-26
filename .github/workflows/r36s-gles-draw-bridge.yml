@@ -19,7 +19,7 @@ jobs:
       - name: Install GLES and upstream SDK development dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libfmt-dev cmake ninja-build g++-14
+          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libfmt-dev cmake ninja-build g++-14 glslang-tools
       - name: Configure bridge target
         run: |
           cmake -S . -B build-gles -G Ninja \
@@ -27,4 +27,6 @@ jobs:
             -DCMAKE_CXX_COMPILER=g++-14 \
             -DR36S_BUILD_GLES_DRAW_BRIDGE=ON
       - name: Compile GLES bridge against upstream PrimitiveProcessor headers
-        run: cmake --build build-gles --target r36s_xenos_gles_draw --verbose
+        run: cmake --build build-gles --target r36s_xenos_gles_draw r36s_gles_shader_translator_test --verbose
+      - name: Run SPIR-V to GLSL ES translation regression
+        run: ctest --test-dir build-gles --output-on-failure
