@@ -10,8 +10,16 @@
 #include <cstdio>
 #include <cstring>
 
+#ifndef EGL_OPENGL_ES3_BIT
+#define EGL_OPENGL_ES3_BIT 0x00000040
+#endif
+#ifndef EGL_PLATFORM_GBM_KHR
+#define EGL_PLATFORM_GBM_KHR 0x31D7
+#endif
+
 struct gbm_device;
 
+using GetPlatformDisplayProc = EGLDisplay (EGLAPIENTRYP)(EGLenum, void*, const EGLint*);
 using GbmCreateDevice = gbm_device* (*)(int);
 using GbmDestroyDevice = void (*)(gbm_device*);
 
@@ -63,7 +71,7 @@ int main() {
   }
 
   auto get_platform_display =
-      reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(
+      reinterpret_cast<GetPlatformDisplayProc>(
           eglGetProcAddress("eglGetPlatformDisplayEXT"));
   if (!get_platform_display) {
     std::puts("RESULT=EGL_PLATFORM_DISPLAY_EXT_UNAVAILABLE");
