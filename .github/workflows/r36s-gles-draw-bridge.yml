@@ -19,7 +19,7 @@ jobs:
       - name: Install GLES and upstream SDK development dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libfmt-dev cmake ninja-build g++
+          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libfmt-dev cmake ninja-build g++-14
       - name: Configure bridge target
         run: |
           cmake -S . -B build-gles -G Ninja \
