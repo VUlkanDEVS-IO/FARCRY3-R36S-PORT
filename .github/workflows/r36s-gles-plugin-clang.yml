@@ -49,6 +49,9 @@ jobs:
           test "$(git -C /tmp/SPIRV-Cross rev-parse HEAD)" = "${SPIRV_CROSS_COMMIT}"
           cmake -S /tmp/SPIRV-Cross -B /tmp/SPIRV-Cross-build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-18 \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_CXX_FLAGS=-stdlib=libc++ \
             -DCMAKE_INSTALL_PREFIX="${SPIRV_CROSS_PREFIX}" \
             -DCMAKE_INSTALL_LIBDIR=lib \
             -DSPIRV_CROSS_STATIC=ON \
