@@ -188,3 +188,10 @@ O target `rexgpu-xenos` agora compila também `platform/r36s/gles/vertex_fetch.c
 A fixture binária de seis dwords `platform/r36s/gles/fixtures/xenos_vertex_fetch_direct_r0x.ucode` agora tem uma rotina de teste opcional dentro do próprio plugin. Quando `REXGLUE_GLES_FIXTURE_TEST=ON`, o plugin exporta um símbolo C de teste que carrega a fixture, executa `SpirvShader::AnalyzeUcode` e confere binding, formato, stride, registrador de destino, endereço da instrução e operando absoluto `r0.x`. O runner externo carrega o plugin com `dlopen` e chama essa rotina, sem precisar exportar a API C++ interna do SDK.
 
 A rotina é somente de teste e não é incluída nos builds normais. O workflow ARM64 será atualizado para executar esse teste no runner nativo.
+
+
+### Full/mini fetch e exponent adjustment
+
+A fixture de microcódigo agora contém `vfetch_full` seguido de `vfetch_mini`. O teste do parser exige que ambos sejam agrupados no mesmo fetch constant, mantendo índices de instrução distintos, offset de mini-fetch e operandos herdados do full-fetch. O tradutor emite um input float4 por resultado ativo, e o `GlesVertexFetch` resolve os dois offsets na mesma stream CPU-decodificada.
+
+O decodificador também aplica `exp_adjust` via escala binária `2^n`, como o tradutor SPIR-V original. O teste de regressão cobre `exp_adjust=+1`; offsets negativos, arredondamento de índice e formatos não suportados continuam sendo rejeitados explicitamente.
