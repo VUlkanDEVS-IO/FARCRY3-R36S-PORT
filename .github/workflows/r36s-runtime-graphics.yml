@@ -3,7 +3,13 @@ name: R36S runtime graphics probe
 on:
   push:
     branches: [ "main", "r36s/**" ]
+    paths:
+      - "platform/r36s/sdl3_gl_probe.cpp"
+      - ".github/workflows/r36s-runtime-graphics.yml"
   pull_request:
+    paths:
+      - "platform/r36s/sdl3_gl_probe.cpp"
+      - ".github/workflows/r36s-runtime-graphics.yml"
   workflow_dispatch:
 
 permissions:
