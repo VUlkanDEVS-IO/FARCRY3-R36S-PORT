@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             cmake ninja-build gcc-14-aarch64-linux-gnu g++-14-aarch64-linux-gnu \
-            binutils-aarch64-linux-gnu libgles2-mesa-dev libvulkan-dev libfmt-dev
+            binutils-aarch64-linux-gnu libgles2-mesa-dev libvulkan-dev glslang-dev libfmt-dev
       - name: Configure for RK3326 Cortex-A35 and GLES bridge
         run: |
           cmake -S . -B out/probe-r36s -G Ninja \
