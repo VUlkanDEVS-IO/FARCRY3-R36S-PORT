@@ -21,13 +21,20 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(spirv_cross)
 
-# glslang-dev installs SPIRV/SpvBuilder.h beneath /usr/include/glslang.
-# The pinned upstream Xenos SPIR-V translator includes it as <SPIRV/...>.
-find_path(R36S_GLSLANG_SPIRV_INCLUDE_DIR
-    NAMES SPIRV/SpvBuilder.h
-    PATH_SUFFIXES glslang
-    REQUIRED
+# The upstream Xenos translator includes glslang's internal SPIRV/SpvBuilder.h.
+# Ubuntu's packaged development headers do not consistently install this
+# private header, so fetch the matching source headers without building glslang.
+FetchContent_Declare(
+    r36s_glslang_headers
+    GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+    GIT_TAG e8dd0b6903b34f1879520b444634c75ea2deedf5
+    GIT_SHALLOW FALSE
 )
+FetchContent_GetProperties(r36s_glslang_headers)
+if(NOT r36s_glslang_headers_POPULATED)
+    FetchContent_Populate(r36s_glslang_headers)
+endif()
+set(R36S_GLSLANG_SPIRV_INCLUDE_DIR ${r36s_glslang_headers_SOURCE_DIR})
 
 # Standalone shader translator so its SPIR-V -> GLSL path can be unit-tested.
 add_library(r36s_gles_shader_translator STATIC shader_translator.cpp)
