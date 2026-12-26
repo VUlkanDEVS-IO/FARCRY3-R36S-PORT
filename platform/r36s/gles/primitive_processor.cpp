@@ -1,5 +1,6 @@
 #include "primitive_processor.h"
 
+#include <cstring>
 #include <limits>
 #include <utility>
 
@@ -38,7 +39,9 @@ void GlesPrimitiveProcessor::Shutdown(bool from_destructor) {
     glDeleteBuffers(1, &builtin_index_buffer_);
     builtin_index_buffer_ = 0;
   }
-  builtin_index_buffer_size_ = 0;\n  builtin_index_staging_.clear();\n  builtin_index_staging_.shrink_to_fit();
+  builtin_index_buffer_size_ = 0;
+  builtin_index_staging_.clear();
+  builtin_index_staging_.shrink_to_fit();
   if (guest_dma_index_buffer_) {
     glDeleteBuffers(1, &guest_dma_index_buffer_);
     guest_dma_index_buffer_ = 0;
@@ -109,6 +112,7 @@ bool GlesPrimitiveProcessor::InitializeBuiltinIndexBuffer(
     return false;
   }
   builtin_index_buffer_size_ = size_bytes;
+  builtin_index_staging_ = std::move(staging);
   return true;
 }
 
