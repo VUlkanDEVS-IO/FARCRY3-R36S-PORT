@@ -225,3 +225,24 @@ Foi criado `platform/r36s/gles_capability_probe.cpp` e workflow `.github/workflo
 - Binário cross-compilado com Debian Buster e GLIBC compatível com alvo <=2.30; workflow run #4 passou, artefato SHA-256 `5065a2a5d26dd5372b39f63ce93363f41817f4cddff4e7c95e61e7be7c2674d9`.
 
 A execução física no R36S ainda não foi confirmada. O próximo passo é transferir para `/tmp` por Paramiko e executar o pbuffer; nenhuma alteração persistente no ArkOS é necessária.
+
+
+## 13. Addendum — EGL/GLES capability probe executado fisicamente (26/12/2026)
+
+O artefato ARM64 foi validado por SHA-256, enviado por SFTP/Paramiko e executado em `/tmp` no R36S. Probe read-only com GBM + EGL pbuffer 16×16; sem KMS modeset/pageflip e sem interromper EmulationStation. Resultado: exit code 0, `RESULT=EGL_GLES_CONTEXT_OK`.
+
+Capabilities medidas no driver ARM Bifrost r13p0-01rel0: EGL 1.4; OpenGL ES 3.2; GLSL ES 3.20; renderer Mali-G31; GL error 0.
+
+Limites relevantes: SSBO bindings 70; combined shader storage blocks 35; max SSBO block 256 MiB; **vertex shader storage blocks 0**; fragment shader storage blocks 35. UBO bindings 72, max uniform block 16 KiB. Texture units 16 vertex / 16 fragment / 96 combined. Image units 8 (0 vertex, 8 fragment). Vertex attributes 16; draw buffers/color attachments 4; max samples 16.
+
+Extensões relevantes enumeradas: `GL_EXT_shader_pixel_local_storage`, `GL_ARM_shader_framebuffer_fetch`, `GL_OES_shader_image_atomic`, `GL_EXT_draw_elements_base_vertex`, além de tessellation/geometry shader. Não foi encontrada extensão conhecida de fragment shader interlock na lista reportada.
+
+### Consequências técnicas
+
+- Vertex shader não pode usar SSBO no Mali-G31; o limite é zero. O helper de shared memory upstream baseado em SSBO não pode ser usado diretamente no vertex stage.
+- Fragment SSBO é suportado dentro dos limites medidos, mas isso não prova equivalência às operações EDRAM/output-merger do Xenos.
+- O shader translator agora recebe limites SSBO por estágio e aplica vertex=0 / fragment=35, recusando shaders incompatíveis antes de gerar GLSL que o driver não pode executar.
+- Pixel local storage e framebuffer fetch são candidatos de pesquisa para EDRAM, não substitutos comprovados de fragment interlock.
+- Próximo caminho para vertex fetch: staging CPU seletivo para atributos GLES ou representação alternativa compatível com o vertex stage; medir custos e preservar endian, formatos e bounds.
+
+Este probe valida criação de contexto e capabilities do driver real. Não valida shaders Xenos reais, renderer, boot ou gameplay de Far Cry 3.
