@@ -27,6 +27,8 @@ struct GlesShaderBinding {
 struct GlesShaderLimits {
   uint32_t uniform_buffer_bindings = 0;
   uint32_t storage_buffer_bindings = 0;
+  uint32_t vertex_storage_buffer_bindings = 0;
+  uint32_t fragment_storage_buffer_bindings = 0;
   uint32_t texture_units = 0;
   uint32_t image_units = 0;
   std::vector<std::string> supported_extensions;
