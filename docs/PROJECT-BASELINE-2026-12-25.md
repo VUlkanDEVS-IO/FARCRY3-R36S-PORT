@@ -246,3 +246,32 @@ Extensões relevantes enumeradas: `GL_EXT_shader_pixel_local_storage`, `GL_ARM_s
 - Próximo caminho para vertex fetch: staging CPU seletivo para atributos GLES ou representação alternativa compatível com o vertex stage; medir custos e preservar endian, formatos e bounds.
 
 Este probe valida criação de contexto e capabilities do driver real. Não valida shaders Xenos reais, renderer, boot ou gameplay de Far Cry 3.
+
+
+## 14. Addendum — selective vertex fetch and EDRAM capability path (26/12/2026)
+
+### Vertex fetch without vertex-stage SSBO
+
+The branch now contains a first bounded CPU-staging path:
+- `GlesPrimitiveProcessor::GetVertexIndexRange` derives the effective min/max vertex index from auto-indexed draws or the processed index stream (guest DMA / host converted), skips fixed primitive restart values, applies the Xenos 24-bit vertex-index mask and includes `VGT_INDX_OFFSET`.
+- The caller must compute this range before `Resolve`, because converted index staging is released after the EBO upload. The DMA adapter-index case is explicitly rejected until the original guest vertex IDs can be reconstructed.
+- `GlesVertexFetch` consumes the upstream `Shader::VertexBinding`, validates the selected span against the fetch constant and guest shared-memory bounds, applies fetch endian transforms, copies only the active vertex span and uploads it into a per-binding GLES stream VBO.
+- A conservative direct attribute subset is supported. Xenos formats requiring custom unpack, exponent adjustment, unsupported signed RF modes, negative offsets and unsupported input classes fail closed.
+- For indexed integration, the adapter returns `base_vertex = VGT_INDX_OFFSET - min_effective_vertex` and `guest_vertex_index_bias = min_effective_vertex`. The future shader path must add the bias back to GLES vertex ID to preserve Xenos r0 semantics. `DrawBridge` is not yet wired to this path; no production draw is claimed.
+- 32-bit element indices are normalized to the low 24 Xenos vertex-index bits before GLES EBO upload, preserving the fixed restart sentinel.
+
+### EDRAM capability investigation
+
+- Added `GlesEdramCapabilities` to query `GL_EXT_shader_pixel_local_storage`, PLS fast/max size, `GL_ARM_shader_framebuffer_fetch`, its MRT capability, depth/stencil framebuffer-fetch extension and fragment interlock extension names.
+- Added a compatibility gate for the narrow framebuffer-fetch color case (UNORM, single sample, attachment count/MRT capability) and a PLS scratch-size candidate query. These are capability helpers only; no PLS or framebuffer-fetch shader path is enabled.
+- Assessment in `docs/GLES-SHADER-PORTING.md`: PLS may hold limited per-pixel intermediate state within a flush-free render-pass lifetime, but is not addressable Xenos EDRAM and has layout/output restrictions. ARM framebuffer fetch only exposes prior color at attachment 0, with UNORM format constraints and implementation-dependent MSAA aggregation unless per-sample fetch is used. Neither replaces fragment interlock or general EDRAM semantics.
+
+### Validation state
+
+- Host GLES compile/translation regression run #61 passed on commit `38a92e9c043315ce107dc8056820812d2940779e`, including the new VBO and EDRAM capability source files.
+- Host run #74 passed on commit `e90305fd4d69a57f64f8948966265c502d69dc5d`, including the index-range scanner and corrected base-vertex/index-bias handling.
+- ARM64 cross-compile run #102 passed on commit `e90305fd4d69a57f64f8948966265c502d69dc5d`.
+- The subsequent 24-bit index normalization and allocation hardening are being validated in host run #78 and ARM64 run #106; final status pending.
+- The extended physical EGL/GLES probe (including PLS size and ARM framebuffer-fetch MRT query) compiled successfully in workflow run #7; artifact SHA-256 `00d479639cb49fdc542e13432cac4a51b9ee2e384be592375acfe27f5e45263d`. Physical execution is pending the Desktop Commander review action for the read-only Paramiko transfer/run.
+
+No Far Cry 3 Xenos shader has yet been compiled by Mali, and no real game draw, boot or gameplay has been validated.
