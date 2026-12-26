@@ -115,10 +115,16 @@ bool GlesShaderTranslator::Translate(std::span<const uint32_t> spirv,
     auto storage_images = SortResources(resources.storage_images, compiler);
     auto sampled_images = SortResources(resources.sampled_images, compiler);
 
+    const uint32_t stage_storage_limit =
+        expected_stage == spv::ExecutionModelVertex
+            ? limits.vertex_storage_buffer_bindings
+            : expected_stage == spv::ExecutionModelFragment
+                  ? limits.fragment_storage_buffer_bindings
+                  : limits.storage_buffer_bindings;
     if (!RemapResources(uniform_buffers, compiler, GlesShaderResourceKind::kUniformBuffer,
                         limits.uniform_buffer_bindings, output.bindings, diagnostic) ||
         !RemapResources(storage_buffers, compiler, GlesShaderResourceKind::kStorageBuffer,
-                        limits.storage_buffer_bindings, output.bindings, diagnostic) ||
+                        stage_storage_limit, output.bindings, diagnostic) ||
         !RemapResources(storage_images, compiler, GlesShaderResourceKind::kStorageImage,
                         limits.image_units, output.bindings, diagnostic)) {
       return false;
