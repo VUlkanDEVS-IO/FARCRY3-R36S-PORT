@@ -39,6 +39,38 @@ jobs:
             libwayland-dev wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libudev-dev \
             libdbus-1-dev libibus-1.0-dev libpipewire-0.3-dev libsamplerate0-dev
 
+      - name: Build pinned SPIRV-Cross static libraries
+        env:
+          SPIRV_CROSS_COMMIT: 1a6169566c73d3da552748fc372fe2bbb856e46e
+          SPIRV_CROSS_PREFIX: ${{ runner.temp }}/spirv-cross-install
+        run: |
+          git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Cross.git /tmp/SPIRV-Cross
+          git -C /tmp/SPIRV-Cross checkout --detach "${SPIRV_CROSS_COMMIT}"
+          test "$(git -C /tmp/SPIRV-Cross rev-parse HEAD)" = "${SPIRV_CROSS_COMMIT}"
+          cmake -S /tmp/SPIRV-Cross -B /tmp/SPIRV-Cross-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="${SPIRV_CROSS_PREFIX}" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DSPIRV_CROSS_STATIC=ON \
+            -DSPIRV_CROSS_SHARED=OFF \
+            -DSPIRV_CROSS_CLI=OFF \
+            -DSPIRV_CROSS_ENABLE_TESTS=OFF \
+            -DSPIRV_CROSS_ENABLE_GLSL=ON \
+            -DSPIRV_CROSS_ENABLE_C_API=ON \
+            -DSPIRV_CROSS_ENABLE_HLSL=OFF \
+            -DSPIRV_CROSS_ENABLE_MSL=OFF \
+            -DSPIRV_CROSS_ENABLE_CPP=OFF \
+            -DSPIRV_CROSS_ENABLE_REFLECT=OFF \
+            -DSPIRV_CROSS_ENABLE_UTIL=OFF \
+            -DSPIRV_CROSS_FORCE_PIC=ON
+          cmake --build /tmp/SPIRV-Cross-build --target spirv-cross-core spirv-cross-glsl spirv-cross-c --parallel 2
+          cmake --install /tmp/SPIRV-Cross-build
+          test -s "${SPIRV_CROSS_PREFIX}/include/spirv_cross/spirv_cross_c.h"
+          test -s "${SPIRV_CROSS_PREFIX}/lib/libspirv-cross-c.a"
+          test -s "${SPIRV_CROSS_PREFIX}/lib/libspirv-cross-glsl.a"
+          test -s "${SPIRV_CROSS_PREFIX}/lib/libspirv-cross-core.a"
+          printf 'SPIRV-Cross header and all three static archives verified under %s\\n' "${SPIRV_CROSS_PREFIX}"
+
       - name: Verify portable floating-point parsing with libc++ 18
         run: |
           clang++-18 -std=c++20 -stdlib=libc++ \
@@ -48,6 +80,8 @@ jobs:
           /tmp/fast_float_compat
 
       - name: Configure ReXGlue for the GLES-only backend
+        env:
+          SPIRV_CROSS_PREFIX: ${{ runner.temp }}/spirv-cross-install
         run: |
           cmake -S upstream/fc3-nx/sdk -B build-r36s-gles-plugin -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -58,7 +92,8 @@ jobs:
             -DREXGLUE_USE_VULKAN=OFF \
             -DREXGLUE_USE_D3D12=OFF \
             -DREXGLUE_ENABLE_TRACY=OFF \
-            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DSPIRV_CROSS_ROOT="${SPIRV_CROSS_PREFIX}"
 
       - name: Compile the runtime-loaded Xenos GLES plugin
         run: cmake --build build-r36s-gles-plugin --target rexgpu-xenos --parallel 2 --verbose
