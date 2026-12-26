@@ -342,7 +342,12 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
       if (!converted.gl_buffer) {
         const void* data = converted.staging.data() + converted.data_offset;
         if (draw.host_index_format == xenos::IndexFormat::kInt32) {
-          std::vector<uint32_t> normalized_indices(draw.host_draw_vertex_count);
+          std::vector<uint32_t> normalized_indices;
+          try {
+            normalized_indices.resize(draw.host_draw_vertex_count);
+          } catch (...) {
+            return false;
+          }
           const auto* source = static_cast<const uint8_t*>(data);
           for (uint32_t i = 0; i < draw.host_draw_vertex_count; ++i) {
             uint32_t value = 0;
