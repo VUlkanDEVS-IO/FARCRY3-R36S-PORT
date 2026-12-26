@@ -43,7 +43,9 @@ int main(int argc, char** argv) {
 
   rex::graphics::gles::GlesShaderLimits limits;
   limits.uniform_buffer_bindings = 8;
-  limits.storage_buffer_bindings = 8;
+  limits.storage_buffer_bindings = 35;
+  limits.vertex_storage_buffer_bindings = 0;
+  limits.fragment_storage_buffer_bindings = 35;
   limits.texture_units = 16;
   limits.image_units = 4;
   limits.fixup_clipspace = true;
