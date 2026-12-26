@@ -108,16 +108,28 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
     FetchContent_MakeAvailable(SDL3)
 
     find_library(R36S_GLESV2_LIBRARY NAMES GLESv2 REQUIRED)
+    find_library(R36S_EGL_LIBRARY NAMES EGL REQUIRED)
 
     add_library(r36s_sdl_gles_context OBJECT sdl_gles_context.cpp shader_program.cpp)
     target_compile_features(r36s_sdl_gles_context PRIVATE cxx_std_23)
     target_include_directories(r36s_sdl_gles_context PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(r36s_sdl_gles_context PRIVATE SDL3::SDL3 ${R36S_GLESV2_LIBRARY})
+    target_link_libraries(r36s_sdl_gles_context PUBLIC SDL3::SDL3 ${R36S_GLESV2_LIBRARY})
     target_compile_options(r36s_sdl_gles_context PRIVATE -Wall -Wextra -Wpedantic)
 
     if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
         add_executable(r36s_gles_version_test tests/gles_version_test.cpp)
         target_compile_features(r36s_gles_version_test PRIVATE cxx_std_23)
         add_test(NAME r36s_gles_version COMMAND r36s_gles_version_test)
+
+        add_executable(r36s_gles_shader_program_test tests/gles_shader_program_test.cpp)
+        target_compile_features(r36s_gles_shader_program_test PRIVATE cxx_std_23)
+        target_include_directories(r36s_gles_shader_program_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(r36s_gles_shader_program_test PRIVATE
+            r36s_sdl_gles_context ${R36S_EGL_LIBRARY} ${R36S_GLESV2_LIBRARY})
+        add_test(NAME r36s_gles_shader_program
+                 COMMAND r36s_gles_shader_program_test)
+        set_tests_properties(r36s_gles_shader_program PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "EGL_PLATFORM=surfaceless;LIBGL_ALWAYS_SOFTWARE=1")
     endif()
 endif()
