@@ -46,23 +46,33 @@ target_link_libraries(r36s_xenos_gles_draw PRIVATE r36s_gles_shader_translator)
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     find_program(GLSLANG_VALIDATOR glslangValidator)
     if(GLSLANG_VALIDATOR)
-        set(SPIRV_FIXTURE ${CMAKE_CURRENT_BINARY_DIR}/tests/basic_vertex.spv)
+        set(SPIRV_VERTEX_FIXTURE ${CMAKE_CURRENT_BINARY_DIR}/tests/basic_vertex.spv)
+        set(SPIRV_FRAGMENT_FIXTURE ${CMAKE_CURRENT_BINARY_DIR}/tests/basic_fragment.spv)
         add_custom_command(
-            OUTPUT ${SPIRV_FIXTURE}
+            OUTPUT ${SPIRV_VERTEX_FIXTURE}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/tests
             COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.1 -S vert
-                    -o ${SPIRV_FIXTURE}
+                    -o ${SPIRV_VERTEX_FIXTURE}
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/basic_vertex.vert
             DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/basic_vertex.vert
             VERBATIM
         )
-        add_custom_target(r36s_gles_shader_fixture DEPENDS ${SPIRV_FIXTURE})
+        add_custom_command(
+            OUTPUT ${SPIRV_FRAGMENT_FIXTURE}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/tests
+            COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.1 -S frag
+                    -o ${SPIRV_FRAGMENT_FIXTURE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/basic_fragment.frag
+            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/basic_fragment.frag
+            VERBATIM
+        )
+        add_custom_target(r36s_gles_shader_fixture DEPENDS ${SPIRV_VERTEX_FIXTURE} ${SPIRV_FRAGMENT_FIXTURE})
         add_executable(r36s_gles_shader_translator_test tests/shader_translator_test.cpp)
         target_compile_features(r36s_gles_shader_translator_test PRIVATE cxx_std_23)
         target_include_directories(r36s_gles_shader_translator_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_link_libraries(r36s_gles_shader_translator_test PRIVATE r36s_gles_shader_translator)
         add_dependencies(r36s_gles_shader_translator_test r36s_gles_shader_fixture)
         add_test(NAME r36s_gles_shader_translator
-                 COMMAND r36s_gles_shader_translator_test ${SPIRV_FIXTURE})
+                 COMMAND r36s_gles_shader_translator_test ${SPIRV_VERTEX_FIXTURE} ${SPIRV_FRAGMENT_FIXTURE})
     endif()
 endif()
