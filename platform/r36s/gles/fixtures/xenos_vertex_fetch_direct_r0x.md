@@ -6,7 +6,7 @@ This is a nine-dword, little-endian Xenos vertex-shader microcode fixture. It is
 
 | Dword | Value | Meaning |
 |---:|---:|---|
-| 0 | `0x00011001` | Control-flow `exece`: execute one instruction at dword address 1; fetch sequence bit set |
+| 0 | `0x00011001` | Control-flow `exece`: execute two instructions at dword address 1; sequence bits mark both as fetch instructions |
 | 1 | `0x00002800` | `ControlFlowOpcode::kExecEnd`, absolute address mode |
 | 2 | `0x00000000` | Second packed control-flow instruction is NOP |
 | 3 | `0x00081000` | `vfetch_full`: source register r0, destination r1, fetch constant vf0 |
