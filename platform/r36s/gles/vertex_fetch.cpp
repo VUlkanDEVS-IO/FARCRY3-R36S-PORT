@@ -67,7 +67,7 @@ bool GlesVertexFetch::DescribeAttribute(
     std::string& diagnostic) {
   const auto& fetch = source.fetch_instr;
   if (fetch.attributes.offset < 0 || fetch.attributes.is_index_rounded) {
-    diagnostic = "negative vertex attribute offset, index rounding, or exponent adjustment is unsupported";
+    diagnostic = "negative vertex attribute offset or index rounding is unsupported";
     return false;
   }
   if (fetch.result.storage_target != InstructionStorageTarget::kRegister ||
