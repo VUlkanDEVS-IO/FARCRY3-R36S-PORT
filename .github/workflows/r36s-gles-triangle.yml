@@ -3,7 +3,13 @@ name: R36S GLES triangle and FPS test
 on:
   push:
     branches: [ "main", "r36s/**" ]
+    paths:
+      - "platform/r36s/gles_triangle_fps.cpp"
+      - ".github/workflows/r36s-gles-triangle.yml"
   pull_request:
+    paths:
+      - "platform/r36s/gles_triangle_fps.cpp"
+      - ".github/workflows/r36s-gles-triangle.yml"
   workflow_dispatch:
 
 permissions:
