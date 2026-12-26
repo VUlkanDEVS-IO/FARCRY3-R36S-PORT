@@ -3,7 +3,19 @@ name: R36S GLES draw bridge compile
 on:
   push:
     branches: ["r36s/gles-backend-architecture"]
+    paths:
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "platform/r36s/gles/**"
+      - "upstream/fc3-nx"
+      - ".github/workflows/r36s-gles-draw-bridge.yml"
   pull_request:
+    paths:
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "platform/r36s/gles/**"
+      - "upstream/fc3-nx"
+      - ".github/workflows/r36s-gles-draw-bridge.yml"
   workflow_dispatch:
 
 permissions:
