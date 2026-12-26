@@ -54,7 +54,7 @@ class GlesPrimitiveProcessor final : public PrimitiveProcessor, public IndexBuff
   memory::Memory& guest_memory_;
   GLuint guest_dma_index_buffer_ = 0;
   GLuint builtin_index_buffer_ = 0;
-  size_t builtin_index_buffer_size_ = 0;
+  size_t builtin_index_buffer_size_ = 0;\n  std::vector<uint8_t> builtin_index_staging_;
   std::vector<ConvertedIndexBuffer> converted_buffers_;
   bool initialized_ = false;
 };
