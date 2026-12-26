@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,11 @@ namespace rex::graphics::gles {
 // A per-draw, CPU-staged vertex stream. The caller supplies a conservative
 // [min_vertex, min_vertex + vertex_count) range derived from the processed
 // indices. Only bytes touched by the shader's active attributes are copied.
+struct GlesVertexAttributeLocation {
+  uint32_t guest_register = 0;
+  GLuint gl_location = 0;
+};
+
 struct GlesVertexAttribute {
   GLuint location = 0;
   GLint components = 0;
@@ -50,8 +56,9 @@ class GlesVertexFetch final {
   // Builds GLES attribute formats from the upstream parsed Xenos shader
   // metadata, validates the fetch constant/range and uploads only the active
   // vertex span. Unsupported Xenos formats/endian modes fail closed.
-  bool Upload(const Shader::VertexBinding& source, uint32_t min_vertex,
-              uint32_t vertex_count, GlesVertexBinding& output,
+  bool Upload(const Shader::VertexBinding& source,
+              std::span<const GlesVertexAttributeLocation> locations,
+              uint32_t min_vertex, uint32_t vertex_count, GlesVertexBinding& output,
               std::string& diagnostic);
 
   // Must be called with the intended VAO bound. glVertexAttribPointer captures
@@ -64,6 +71,7 @@ class GlesVertexFetch final {
 
  private:
   static bool DescribeAttribute(const Shader::VertexBinding::Attribute& source,
+                                std::span<const GlesVertexAttributeLocation> locations,
                                 GlesVertexAttribute& output, std::string& diagnostic);
   static bool TransformEndian(uint8_t* data, size_t size, xenos::Endian endian);
   static bool CalculateUploadRange(uint32_t min_vertex, uint32_t vertex_count,
