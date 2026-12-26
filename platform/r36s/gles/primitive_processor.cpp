@@ -7,17 +7,15 @@ namespace rex::graphics::gles {
 
 GlesPrimitiveProcessor::GlesPrimitiveProcessor(const RegisterFile& register_file,
                                                memory::Memory& memory,
-                                               SharedMemory& shared_memory,
-                                               GLuint shared_memory_buffer)
-    : PrimitiveProcessor(register_file, memory, shared_memory),
-      shared_memory_buffer_(shared_memory_buffer) {}
+                                               SharedMemory& shared_memory)
+    : PrimitiveProcessor(register_file, memory, shared_memory) {}
 
 GlesPrimitiveProcessor::~GlesPrimitiveProcessor() {
   Shutdown(true);
 }
 
 bool GlesPrimitiveProcessor::Initialize() {
-  if (initialized_ || !shared_memory_buffer_) {
+  if (initialized_) {
     return false;
   }
 
@@ -41,6 +39,10 @@ void GlesPrimitiveProcessor::Shutdown(bool from_destructor) {
     builtin_index_buffer_ = 0;
   }
   builtin_index_buffer_size_ = 0;
+  if (guest_dma_index_buffer_) {
+    glDeleteBuffers(1, &guest_dma_index_buffer_);
+    guest_dma_index_buffer_ = 0;
+  }
   initialized_ = false;
 
   if (!from_destructor) {
@@ -63,10 +65,13 @@ bool GlesPrimitiveProcessor::UploadStagingBuffer(const void* data, size_t size_b
   GLint previous_copy_write_buffer = 0;
   glGetIntegerv(GL_COPY_WRITE_BUFFER_BINDING, &previous_copy_write_buffer);
 
-  GLuint buffer = 0;
-  glGenBuffers(1, &buffer);
-  if (!buffer) {
-    return false;
+  GLuint buffer = buffer_out;
+  const bool created = buffer == 0;
+  if (created) {
+    glGenBuffers(1, &buffer);
+    if (!buffer) {
+      return false;
+    }
   }
 
   glBindBuffer(GL_COPY_WRITE_BUFFER, buffer);
@@ -75,7 +80,9 @@ bool GlesPrimitiveProcessor::UploadStagingBuffer(const void* data, size_t size_b
 
   const GLenum error = glGetError();
   if (error != GL_NO_ERROR) {
-    glDeleteBuffers(1, &buffer);
+    if (created) {
+      glDeleteBuffers(1, &buffer);
+    }
     return false;
   }
 
@@ -165,12 +172,18 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
       }
       const size_t guest_bytes =
           index_size * static_cast<size_t>(draw.guest_draw_vertex_count);
-      if (!shared_memory_buffer_ || draw.guest_index_base > SharedMemory::kBufferSize ||
+      if (draw.host_draw_vertex_count != draw.guest_draw_vertex_count ||
+          draw.guest_index_base > SharedMemory::kBufferSize ||
           guest_bytes > SharedMemory::kBufferSize - draw.guest_index_base) {
         return false;
       }
-      buffer_out = shared_memory_buffer_;
-      byte_offset_out = draw.guest_index_base;
+      const void* guest_indices = memory_.TranslatePhysical<const void*>(draw.guest_index_base);
+      if (!UploadStagingBuffer(guest_indices, guest_bytes, GL_STREAM_DRAW,
+                               guest_dma_index_buffer_)) {
+        return false;
+      }
+      buffer_out = guest_dma_index_buffer_;
+      byte_offset_out = 0;
       return true;
     }
 
