@@ -105,3 +105,26 @@ A shader path is considered implemented only when:
 - unsupported features fail closed with a useful log.
 
 No XEX, game microcode, extracted assets or proprietary generated shader data should be committed to the repository.
+
+## 7. First translator implementation
+
+The repository now has a first `GlesShaderTranslator` wrapper:
+- SPIRV-Cross is fetched at immutable commit `f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7` (release tag `vulkan-sdk-1.4.363.0`) and statically builds only `spirv-cross-core` and `spirv-cross-glsl`.
+- GLSL ES 3.20 is selected explicitly; Vulkan descriptor-set decorations are removed and UBO, SSBO, storage-image and sampled-image bindings are remapped into independent GLES binding namespaces.
+- Separate image/sampler pairs are combined for GLES. Required extensions are returned and checked against the caller's actual device extension list.
+- SPIR-V stage is checked against the requested entry point. Unsupported resource classes (atomic counters, subpass inputs, acceleration structures, tensors and shader-record buffers) fail closed.
+- Clip-space depth correction and Y flip are explicit options.
+
+Host CTest fixtures currently verify:
+- vertex SPIR-V with UBO at set 1/binding 0 -> GLSL ES 3.20 with GL UBO binding 0;
+- fragment SPIR-V with separate image and sampler -> one combined GLSL ES sampler and texture-unit binding 0.
+
+The host regression workflow passed run #50 on commit `3e153b6d81a5cc10fb933840b7b6c008f576d961`. These are synthetic shader fixtures; this does not yet prove the upstream Xenos shader output compiles on the Mali driver or that a game draw works.
+
+## 8. Next shader tasks
+
+1. Query and log real GLES 3.2 limits/extensions from the R36S and construct `GlesShaderLimits` from those values.
+2. Feed actual SPIR-V emitted by the upstream Xenos translator (from a legally owned local game image) into this wrapper without committing proprietary shader data.
+3. Verify required extensions and descriptor remaps for real vertex and pixel shaders.
+4. Compile/link generated GLSL on the physical Mali-G31 GLES context and preserve shader/program logs.
+5. Connect the translator to the upstream `Shader` cache and the future GLES CommandProcessor; the wrapper is currently standalone.
