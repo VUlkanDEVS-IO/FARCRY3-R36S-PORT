@@ -151,15 +151,14 @@ bool GlesShaderTranslator::Translate(std::span<const uint32_t> spirv,
         standalone_sampled_images.push_back(resource);
       }
     }
+    const size_t first_standalone_binding = output.bindings.size();
     if (!RemapResources(standalone_sampled_images, compiler,
-                        GlesShaderResourceKind::kSampledImage, 
+                        GlesShaderResourceKind::kSampledImage,
                         limits.texture_units - texture_binding, output.bindings, diagnostic)) {
       return false;
     }
-    for (auto& binding : output.bindings) {
-      if (binding.kind == GlesShaderResourceKind::kSampledImage) {
-        binding.gl_binding += texture_binding;
-      }
+    for (size_t i = first_standalone_binding; i < output.bindings.size(); ++i) {
+      output.bindings[i].gl_binding += texture_binding;
     }
 
     spirv_cross::CompilerGLSL::Options options;
