@@ -198,3 +198,5 @@ A validação de compilação host e cross-compile ARM64 encontrou que `Primitiv
 **Validação ARM64:** workflow `R36S ARM64 platform probe` run #58 passou integralmente no commit `3556e020d22926bc052f72cc12856fb323727db0`. Compilou `r36s_probe` e os objetos da ponte GLES com GCC 14 AArch64; `readelf` confirmou arquitetura AArch64 nos objetos e executável. Isto é cross-compilation, não execução física do renderer.
 
 **Próximo bloqueio técnico:** o provider de índices agora existe, mas ainda não há CommandProcessor GLES integrado, vertex fetch/binding de atributos, tradutor de shaders, pipeline de pixel/fragment, textura, render target/eDRAM ou apresentação final. `GlesSharedMemory` é deliberadamente CPU-only até cada consumidor implementar upload seletivo. Nenhum binário do jogo foi gerado nem enviado ao aparelho.
+
+Validação adicional: o workflow `R36S GLES draw bridge compile` run #31 também passou integralmente no commit `3556e020d22926bc052f72cc12856fb323727db0`. Assim, a versão que inclui o provider de índices e o tracker de memória passou tanto no compilador host GCC 14 quanto no cross-compiler AArch64 GCC 14.
