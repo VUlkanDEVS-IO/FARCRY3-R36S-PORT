@@ -154,9 +154,14 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
 
         add_executable(r36s_gles_shader_program_test tests/gles_shader_program_test.cpp)
         target_compile_features(r36s_gles_shader_program_test PRIVATE cxx_std_23)
-        target_include_directories(r36s_gles_shader_program_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_include_directories(r36s_gles_shader_program_test PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+        )
+        target_sources(r36s_gles_shader_program_test PRIVATE xenos_shader_pipeline.cpp)
         target_link_libraries(r36s_gles_shader_program_test PRIVATE
-            r36s_sdl_gles_context ${R36S_EGL_LIBRARY} ${R36S_GLESV2_LIBRARY})
+            r36s_sdl_gles_context r36s_gles_shader_translator
+            ${R36S_EGL_LIBRARY} ${R36S_GLESV2_LIBRARY})
         add_dependencies(r36s_gles_shader_program_test r36s_gles_shader_fixture)
         add_test(NAME r36s_gles_shader_program
                  COMMAND r36s_gles_shader_program_test
