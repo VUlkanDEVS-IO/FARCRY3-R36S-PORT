@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <thread>
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -45,6 +46,7 @@ class GlesEglProvider final : public GraphicsProvider {
   std::string egl_version_;
   std::string gl_version_;
   std::string renderer_;
+  std::thread::id current_thread_{};
 };
 
 }  // namespace rex::ui::gles
