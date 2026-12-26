@@ -1,0 +1,107 @@
+# R36S GLES shader-porting plan
+
+Status: architecture and capability gates documented; no GLES shader translator has been integrated yet.
+
+## 1. Keep the upstream Xenos translator
+
+The Xenos microcode decoder and `SpirvShaderTranslator` in the pinned `fc3-nx` submodule remain the source of truth. Do not create a second Xenos ISA decoder or hand-write per-game shaders.
+
+Planned pipeline:
+
+1. Xenos shader microcode -> upstream `SpirvShaderTranslator` SPIR-V.
+2. Validate/reflect the generated SPIR-V and inspect its required capabilities/resources.
+3. Cross-compile SPIR-V -> GLSL ES 3.20 with Khronos SPIRV-Cross.
+4. Apply explicit GLES binding remaps for UBOs, SSBOs, samplers and textures.
+5. Compile/link through GLES; preserve shader/program logs and reflection metadata.
+6. Reject unsupported capabilities before draw submission.
+
+SPIRV-Cross officially supports GLSL ES output through `CompilerGLSL::Options` (`version=310`, `es=true` in its example; this project targets 320). Its README recommends static linking for the C++ API because that API is not ABI-stable. References:
+- https://github.com/KhronosGroup/SPIRV-Cross
+- https://registry.khronos.org/OpenGL/specs/es/3.2/GLSL_ES_Specification_3.20.html
+
+## 2. What the upstream SPIR-V translator already emits
+
+The pinned upstream translator creates:
+- UBOs for system constants, float constants, bool/loop constants and fetch constants.
+- A shared-memory storage buffer `XeSharedMemory` containing uint32 words.
+- A separate EDRAM storage buffer.
+- Texture and sampler resources with descriptor-set/binding decorations.
+- Optional memory-export writes and atomic operations.
+- Optional fragment shader sample interlock, demote-to-helper-invocation, sample-rate shading and other capability-dependent code.
+
+The shared-memory translator may split the 512 MiB guest physical address space into multiple storage-buffer bindings when the device's maximum storage-buffer range is smaller than 512 MiB. The shader performs address-to-binding selection itself. This is why a simple UBO/attribute rewrite is not sufficient.
+
+The upstream `SpirvShaderTranslator::Features` currently derives several capabilities from Vulkan properties. A GLES profile must be constructed from actual GLES limits/extensions; it must not reuse Vulkan feature booleans.
+
+## 3. GLES 3.2 compatibility gates
+
+GLES 3.2 provides shader storage blocks, but this does not mean every Vulkan SPIR-V feature is legal or efficient on the R36S.
+
+At runtime query and log at least:
+- `GL_VERSION`, `GL_RENDERER`, `GL_VENDOR`, `GL_SHADING_LANGUAGE_VERSION`.
+- `GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS`, `GL_MAX_SHADER_STORAGE_BLOCK_SIZE`, `GL_MAX_COMBINED_SHADER_STORAGE_BLOCKS`.
+- `GL_MAX_UNIFORM_BUFFER_BINDINGS`, `GL_MAX_UNIFORM_BLOCK_SIZE`.
+- Vertex/fragment texture-unit limits, image-unit limits where exposed, draw-buffer limits and vertex-attribute limits.
+- The full extension string, especially any extension required for fragment shader interlock, demote/helper invocation, sample shading, sparse buffers or advanced atomics.
+
+Do not infer support from the GLES version string alone. In particular, the existing Vulkan translator may request:
+- fragment shader sample interlock for Xenos EDRAM output-merger semantics;
+- shader demote-to-helper-invocation;
+- vertex/fragment storage writes and atomics for memexport;
+- tessellation/domain shader variants;
+- sample-rate shading.
+
+Each optional feature needs a GLES capability gate and a tested fallback. If no semantically correct fallback exists, fail the draw with a diagnostic rather than silently outputting incorrect pixels.
+
+## 4. Shared-memory strategy for 1 GiB R36S
+
+Do not allocate a fixed 512 MiB GL buffer by default. The R36S has limited physical memory and the game/runtime also need memory for code, textures, render targets, audio and the OS.
+
+The initial `GlesSharedMemory` implementation is deliberately CPU-only: it preserves upstream page invalidation/watch behavior while consumers stage only the ranges they need. The index adapter already streams guest DMA index ranges into a reusable EBO.
+
+Proposed next GPU-read path:
+1. For each draw, gather the guest ranges referenced by active vertex-fetch constants and any other read-only fetches.
+2. Build a compact per-draw/per-frame SSBO containing only those pages.
+3. Maintain a page-table mapping from guest physical page number to compact SSBO page slot; unmapped pages read as zero.
+4. Modify the GLES shader path's shared-memory load helper to translate guest byte addresses through that page table.
+5. Keep page mappings stable for the lifetime of submitted draws and invalidate/re-upload only changed pages.
+6. Add explicit handling for guest writes/memexport later; read-only vertex fetch is the first milestone.
+
+This page-table design is a proposal, not implemented. It must be benchmarked for shader instruction cost, upload bandwidth and memory use before becoming the default.
+
+## 5. Milestone order
+
+### S1 — offline translation harness
+- Add SPIRV-Cross as a pinned, reproducible dependency (static C++ API or stable C API).
+- Feed synthetic vertex/fragment SPIR-V into the translator and produce GLSL ES 3.20.
+- Reflect descriptor sets, bindings, stage inputs/outputs and required capabilities.
+- Run GLSL compilation in a real GLES 3.2 context on the R36S before connecting it to game draws.
+
+### S2 — simple vertex shader path
+- Start with vertex shaders that use only system/fetch constants and read-only guest vertex fetch.
+- Implement compact shared-memory staging/page mapping.
+- Verify endian, format unpacking, bounds behavior and out-of-range zero reads against the upstream translator.
+- Connect the generated program to the existing `GlesPrimitiveProcessor` and `DrawBridge`.
+
+### S3 — textures and ordinary fragment shaders
+- Port texture/sampler reflection and cache bindings.
+- Implement supported render-target outputs and basic depth/blend state.
+- Keep EDRAM output-merger differences explicit; do not assume GLES framebuffer blending is equivalent to Xenos.
+
+### S4 — advanced Xenos behavior
+- Fragment interlock/EDRAM, MSAA, depth/stencil corner cases.
+- Memexport and atomic writes with readback/coherency.
+- Tessellation and point/rectangle shader variants.
+- Shader cache persistence and invalidation.
+
+## 6. Acceptance criteria
+
+A shader path is considered implemented only when:
+- the exact generated SPIR-V passes validation;
+- SPIRV-Cross emits valid GLSL ES 3.20;
+- the R36S GLES driver compiles and links it;
+- resource bindings and limits are logged and checked;
+- at least one real game shader using that feature produces a verified draw;
+- unsupported features fail closed with a useful log.
+
+No XEX, game microcode, extracted assets or proprietary generated shader data should be committed to the repository.
