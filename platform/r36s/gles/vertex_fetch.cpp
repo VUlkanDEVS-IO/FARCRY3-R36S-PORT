@@ -341,11 +341,21 @@ bool GlesVertexFetch::Upload(const Shader::VertexBinding& source, uint32_t min_v
     return false;
   }
 
+  const uint32_t base_index = registers_.Get<reg::VGT_INDX_OFFSET>().indx_offset;
+  const int64_t base_vertex = int64_t(base_index) - int64_t(min_vertex);
+  if (base_vertex < std::numeric_limits<GLint>::min() ||
+      base_vertex > std::numeric_limits<GLint>::max()) {
+    glDeleteBuffers(1, &buffer);
+    diagnostic = "GLES base-vertex adjustment exceeds GLint range";
+    return false;
+  }
+
   output.buffer = buffer;
   output.min_vertex = min_vertex;
   output.vertex_count = vertex_count;
   output.stride_bytes = stride_bytes;
-  output.base_vertex = -static_cast<GLint>(min_vertex);
+  output.base_vertex = static_cast<GLint>(base_vertex);
+  output.guest_vertex_index_bias = min_vertex;
   output.attributes = std::move(attributes);
   frame_buffers_.push_back(buffer);
   return true;
