@@ -296,8 +296,29 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
         return false;
       }
       const void* guest_indices = guest_memory_.TranslatePhysical<const void*>(draw.guest_index_base);
-      if (!UploadStagingBuffer(guest_indices, guest_bytes, GL_STREAM_DRAW,
-                               guest_dma_index_buffer_)) {
+      if (!guest_indices) {
+        return false;
+      }
+      if (draw.host_index_format == xenos::IndexFormat::kInt32) {
+        // Xenos consumes only the low 24 bits of a vertex index. Native GLES
+        // element fetch consumes all 32 bits, so mask explicitly while
+        // preserving the fixed restart sentinel produced by PrimitiveProcessor.
+        std::vector<uint32_t> normalized_indices(draw.host_draw_vertex_count);
+        const auto* source = static_cast<const uint8_t*>(guest_indices);
+        for (uint32_t i = 0; i < draw.host_draw_vertex_count; ++i) {
+          uint32_t value = 0;
+          std::memcpy(&value, source + size_t(i) * sizeof(value), sizeof(value));
+          if (!(draw.host_primitive_reset_enabled && value == UINT32_MAX)) {
+            value &= xenos::kVertexIndexMask;
+          }
+          normalized_indices[i] = value;
+        }
+        if (!UploadStagingBuffer(normalized_indices.data(), guest_bytes, GL_STREAM_DRAW,
+                                 guest_dma_index_buffer_)) {
+          return false;
+        }
+      } else if (!UploadStagingBuffer(guest_indices, guest_bytes, GL_STREAM_DRAW,
+                                      guest_dma_index_buffer_)) {
         return false;
       }
       buffer_out = guest_dma_index_buffer_;
@@ -315,8 +336,23 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
       }
       if (!converted.gl_buffer) {
         const void* data = converted.staging.data() + converted.data_offset;
-        if (!UploadStagingBuffer(data, converted.data_size, GL_STREAM_DRAW,
-                                 converted.gl_buffer)) {
+        if (draw.host_index_format == xenos::IndexFormat::kInt32) {
+          std::vector<uint32_t> normalized_indices(draw.host_draw_vertex_count);
+          const auto* source = static_cast<const uint8_t*>(data);
+          for (uint32_t i = 0; i < draw.host_draw_vertex_count; ++i) {
+            uint32_t value = 0;
+            std::memcpy(&value, source + size_t(i) * sizeof(value), sizeof(value));
+            if (!(draw.host_primitive_reset_enabled && value == UINT32_MAX)) {
+              value &= xenos::kVertexIndexMask;
+            }
+            normalized_indices[i] = value;
+          }
+          if (!UploadStagingBuffer(normalized_indices.data(), draw_bytes, GL_STREAM_DRAW,
+                                   converted.gl_buffer)) {
+            return false;
+          }
+        } else if (!UploadStagingBuffer(data, converted.data_size, GL_STREAM_DRAW,
+                                        converted.gl_buffer)) {
           return false;
         }
         // The GL buffer now owns the draw data. Release the CPU staging copy
