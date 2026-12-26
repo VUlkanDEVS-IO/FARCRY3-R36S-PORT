@@ -21,12 +21,17 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(spirv_cross)
 
-# GLES draw bridge and shader translation against upstream Xenos primitives.
+# Standalone shader translator so its SPIR-V -> GLSL path can be unit-tested.
+add_library(r36s_gles_shader_translator STATIC shader_translator.cpp)
+target_compile_features(r36s_gles_shader_translator PUBLIC cxx_std_23)
+target_include_directories(r36s_gles_shader_translator PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(r36s_gles_shader_translator PUBLIC spirv-cross-glsl)
+
+# Xenos primitive/index/memory adapters used by the eventual GLES command processor.
 add_library(r36s_xenos_gles_draw OBJECT
     draw_bridge.cpp
     primitive_processor.cpp
     shared_memory.cpp
-    shader_translator.cpp
 )
 target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
 target_include_directories(r36s_xenos_gles_draw PRIVATE
@@ -34,4 +39,30 @@ target_include_directories(r36s_xenos_gles_draw PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
 )
 target_compile_options(r36s_xenos_gles_draw PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(r36s_xenos_gles_draw PRIVATE spirv-cross-glsl)
+target_link_libraries(r36s_xenos_gles_draw PRIVATE r36s_gles_shader_translator)
+
+# Host-only translation regression test. Cross builds compile the library for
+# AArch64 but never try to execute a target binary on the runner.
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+    find_program(GLSLANG_VALIDATOR glslangValidator)
+    if(GLSLANG_VALIDATOR)
+        set(SPIRV_FIXTURE ${CMAKE_CURRENT_BINARY_DIR}/tests/basic_vertex.spv)
+        add_custom_command(
+            OUTPUT ${SPIRV_FIXTURE}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/tests
+            COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.1 -S vert
+                    -o ${SPIRV_FIXTURE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/basic_vertex.vert
+            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/basic_vertex.vert
+            VERBATIM
+        )
+        add_custom_target(r36s_gles_shader_fixture DEPENDS ${SPIRV_FIXTURE})
+        add_executable(r36s_gles_shader_translator_test tests/shader_translator_test.cpp)
+        target_compile_features(r36s_gles_shader_translator_test PRIVATE cxx_std_23)
+        target_include_directories(r36s_gles_shader_translator_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(r36s_gles_shader_translator_test PRIVATE r36s_gles_shader_translator)
+        add_dependencies(r36s_gles_shader_translator_test r36s_gles_shader_fixture)
+        add_test(NAME r36s_gles_shader_translator
+                 COMMAND r36s_gles_shader_translator_test ${SPIRV_FIXTURE})
+    endif()
+endif()
