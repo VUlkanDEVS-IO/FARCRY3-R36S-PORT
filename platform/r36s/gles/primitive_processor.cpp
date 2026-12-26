@@ -249,6 +249,7 @@ bool GlesPrimitiveProcessor::GetVertexIndexRange(const ProcessingResult& draw,
         index == (index_size == sizeof(uint16_t) ? UINT16_MAX : UINT32_MAX)) {
       continue;
     }
+    index &= xenos::kVertexIndexMask;
     const uint64_t effective_index = uint64_t(index) + base_index;
     if (effective_index > xenos::kVertexIndexMask) {
       return false;
