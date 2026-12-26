@@ -9,6 +9,10 @@
 #include "shader_program.h"
 #include "shader_translator.h"
 
+namespace rex::graphics {
+class SpirvShaderTranslator;
+}
+
 namespace rex::graphics::gles {
 
 // A translated Xenos pair ready for binding by the GLES command processor.
@@ -26,6 +30,15 @@ struct GlesXenosProgram {
 // shader using the exact per-draw modification before calling this adapter.
 class GlesXenosShaderPipeline final {
  public:
+  // Performs the pinned upstream Xenos -> SPIR-V translation for each
+  // analyzed variant, then converts that SPIR-V to GLSL ES and links it.
+  bool TranslateAnalyzedAndLink(::rex::graphics::SpirvShaderTranslator& xenos_translator,
+                                Shader::Translation& vertex_translation,
+                                Shader::Translation& fragment_translation,
+                                const GlesShaderLimits& limits,
+                                GlesShaderProgramCache& cache, GlesXenosProgram& output,
+                                std::string& diagnostic) const;
+
   bool TranslateSpirvAndLink(const std::vector<uint32_t>& vertex_spirv,
                              const std::vector<uint32_t>& fragment_spirv,
                              const GlesProgramKey& key, const GlesShaderLimits& limits,
