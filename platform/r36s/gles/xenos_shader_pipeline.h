@@ -26,6 +26,12 @@ struct GlesXenosProgram {
 // shader using the exact per-draw modification before calling this adapter.
 class GlesXenosShaderPipeline final {
  public:
+  bool TranslateSpirvAndLink(const std::vector<uint32_t>& vertex_spirv,
+                             const std::vector<uint32_t>& fragment_spirv,
+                             const GlesProgramKey& key, const GlesShaderLimits& limits,
+                             GlesShaderProgramCache& cache, GlesXenosProgram& output,
+                             std::string& diagnostic) const;
+
   bool TranslateAndLink(const Shader::Translation& vertex_translation,
                         const Shader::Translation& fragment_translation,
                         const GlesShaderLimits& limits, GlesShaderProgramCache& cache,
