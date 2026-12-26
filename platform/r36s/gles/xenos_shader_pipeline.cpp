@@ -57,6 +57,21 @@ bool GlesXenosShaderPipeline::TranslateAndLink(
     return false;
   }
 
+  output.key.vertex_ucode_hash = vertex_shader.ucode_data_hash();
+  output.key.vertex_modification = vertex_translation.modification();
+  output.key.pixel_ucode_hash = fragment_shader.ucode_data_hash();
+  output.key.pixel_modification = fragment_translation.modification();
+  return TranslateSpirvAndLink(vertex_spirv, fragment_spirv, output.key, limits,
+                               cache, output, diagnostic);
+}
+
+bool GlesXenosShaderPipeline::TranslateSpirvAndLink(
+    const std::vector<uint32_t>& vertex_spirv,
+    const std::vector<uint32_t>& fragment_spirv, const GlesProgramKey& key,
+    const GlesShaderLimits& limits, GlesShaderProgramCache& cache,
+    GlesXenosProgram& output, std::string& diagnostic) const {
+  output = {};
+  diagnostic.clear();
   if (!translator_.Translate(vertex_spirv, spv::ExecutionModelVertex, limits,
                              output.vertex, diagnostic)) {
     diagnostic = "vertex SPIR-V to GLSL ES translation failed: " + diagnostic;
@@ -68,12 +83,7 @@ bool GlesXenosShaderPipeline::TranslateAndLink(
     output = {};
     return false;
   }
-
-  output.key.vertex_ucode_hash = vertex_shader.ucode_data_hash();
-  output.key.vertex_modification = vertex_translation.modification();
-  output.key.pixel_ucode_hash = fragment_shader.ucode_data_hash();
-  output.key.pixel_modification = fragment_translation.modification();
-
+  output.key = key;
   if (!cache.GetOrCreate(output.key, output.vertex, output.fragment,
                          output.handle, diagnostic)) {
     diagnostic = "GLES program creation for translated Xenos shaders failed: " + diagnostic;
