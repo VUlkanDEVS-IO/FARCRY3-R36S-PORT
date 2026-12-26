@@ -9,7 +9,8 @@ namespace rex::graphics::gles {
 GlesPrimitiveProcessor::GlesPrimitiveProcessor(const RegisterFile& register_file,
                                                memory::Memory& memory,
                                                SharedMemory& shared_memory)
-    : PrimitiveProcessor(register_file, memory, shared_memory),\n      registers_(register_file), guest_memory_(memory) {}
+    : PrimitiveProcessor(register_file, memory, shared_memory),
+      registers_(register_file), guest_memory_(memory) {}
 
 GlesPrimitiveProcessor::~GlesPrimitiveProcessor() {
   Shutdown(true);
