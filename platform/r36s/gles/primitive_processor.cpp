@@ -157,6 +157,12 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
       return false;
 
     case ProcessedIndexBufferType::kGuestDMA: {
+      // GLES element fetch reads host-endian indices directly. Until the GLES
+      // vertex shader path implements Xenos index endian conversion, only
+      // accept DMA ranges already normalized to host byte order.
+      if (draw.host_shader_index_endian != xenos::Endian::kNone) {
+        return false;
+      }
       const size_t guest_bytes =
           index_size * static_cast<size_t>(draw.guest_draw_vertex_count);
       if (!shared_memory_buffer_ || draw.guest_index_base > SharedMemory::kBufferSize ||
