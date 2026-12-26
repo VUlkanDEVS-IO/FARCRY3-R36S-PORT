@@ -34,6 +34,7 @@ add_library(r36s_xenos_gles_draw OBJECT
     shared_memory.cpp
     vertex_fetch.cpp
     edram_capabilities.cpp
+    xenos_shader_pipeline.cpp
 )
 target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
 target_include_directories(r36s_xenos_gles_draw PRIVATE
@@ -131,7 +132,7 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
     find_library(R36S_GLESV2_LIBRARY NAMES GLESv2 REQUIRED)
     find_library(R36S_EGL_LIBRARY NAMES EGL REQUIRED)
 
-    add_library(r36s_sdl_gles_context OBJECT sdl_gles_context.cpp shader_program.cpp xenos_shader_pipeline.cpp)
+    add_library(r36s_sdl_gles_context OBJECT sdl_gles_context.cpp shader_program.cpp)
     target_compile_features(r36s_sdl_gles_context PRIVATE cxx_std_23)
     target_include_directories(r36s_sdl_gles_context PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
