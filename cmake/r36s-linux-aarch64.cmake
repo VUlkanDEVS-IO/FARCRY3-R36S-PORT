@@ -9,8 +9,8 @@ if(DEFINED ENV{R36S_SYSROOT} AND NOT DEFINED CMAKE_SYSROOT)
     set(CMAKE_SYSROOT "$ENV{R36S_SYSROOT}")
 endif()
 
-set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc CACHE FILEPATH "AArch64 C compiler")
-set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++ CACHE FILEPATH "AArch64 C++ compiler")
+set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc-14 CACHE FILEPATH "AArch64 C compiler (GCC 14)")
+set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++-14 CACHE FILEPATH "AArch64 C++ compiler (GCC 14 / C++23)")
 
 set(CMAKE_C_FLAGS_INIT "-mcpu=cortex-a35")
 set(CMAKE_CXX_FLAGS_INIT "-mcpu=cortex-a35")
