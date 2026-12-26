@@ -107,10 +107,12 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
     )
     FetchContent_MakeAvailable(SDL3)
 
-    add_library(r36s_sdl_gles_context OBJECT sdl_gles_context.cpp)
+    find_library(R36S_GLESV2_LIBRARY NAMES GLESv2 REQUIRED)
+
+    add_library(r36s_sdl_gles_context OBJECT sdl_gles_context.cpp shader_program.cpp)
     target_compile_features(r36s_sdl_gles_context PRIVATE cxx_std_23)
     target_include_directories(r36s_sdl_gles_context PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(r36s_sdl_gles_context PRIVATE SDL3::SDL3)
+    target_link_libraries(r36s_sdl_gles_context PRIVATE SDL3::SDL3 ${R36S_GLESV2_LIBRARY})
     target_compile_options(r36s_sdl_gles_context PRIVATE -Wall -Wextra -Wpedantic)
 
     if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
