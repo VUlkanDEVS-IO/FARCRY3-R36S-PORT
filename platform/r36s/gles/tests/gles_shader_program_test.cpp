@@ -12,6 +12,7 @@
 
 #include "../shader_program.h"
 #include "../shader_limits.h"
+#include "../xenos_shader_pipeline.h"
 
 namespace {
 
@@ -245,28 +246,15 @@ void main() {
   // The fixtures need one UBO and one combined sampled image. The resource
   // limits are taken from this active software GLES context rather than fixed
   // desktop GL assumptions.
-  rex::graphics::gles::GlesShaderTranslator translator;
-  rex::graphics::gles::GlesTranslatedShader translated_vertex;
-  rex::graphics::gles::GlesTranslatedShader translated_fragment;
-  if (!Check(translator.Translate(vertex_spirv, spv::ExecutionModelVertex, limits,
-                                 translated_vertex, diagnostic),
-             diagnostic.c_str()) ||
-      !Check(translator.Translate(fragment_spirv, spv::ExecutionModelFragment, limits,
-                                 translated_fragment, diagnostic),
-             diagnostic.c_str())) {
-    eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    eglDestroyContext(display, context);
-    eglDestroySurface(display, surface);
-    eglTerminate(display);
-    return 1;
-  }
-
-  GLuint translated_program = 0;
+  rex::graphics::gles::GlesXenosShaderPipeline xenos_pipeline;
+  rex::graphics::gles::GlesXenosProgram translated_program;
   const rex::graphics::gles::GlesProgramKey translated_key{0xF00D, 0x31, 0xBEEF, 0x41};
-  if (!Check(cache.GetOrCreate(translated_key, translated_vertex, translated_fragment,
-                               translated_program, diagnostic),
+  if (!Check(xenos_pipeline.TranslateSpirvAndLink(
+                 vertex_spirv, fragment_spirv, translated_key, limits, cache,
+                 translated_program, diagnostic),
              diagnostic.c_str()) ||
-      !Check(translated_program != 0, "translated Xenos-path program returned handle zero")) {
+      !Check(translated_program.handle != 0,
+             "translated Xenos pipeline returned program handle zero")) {
     cache.Clear();
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroyContext(display, context);
