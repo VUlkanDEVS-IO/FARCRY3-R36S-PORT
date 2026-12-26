@@ -12,14 +12,14 @@
 
 namespace rex::graphics::gles {
 
-// GLES storage adapter for the upstream Xenos PrimitiveProcessor. The caller
-// supplies the GL buffer backing the GLES shared-memory mirror (512 MiB guest
-// physical address space). The mirror itself is owned by the SharedMemory
-// implementation and must be synchronized before Process/Resolve.
+// GLES index-storage adapter for the upstream Xenos PrimitiveProcessor.
+// Guest-DMA indices are streamed from the CPU-visible guest memory into a
+// reusable GLES element buffer; converted and built-in indices use dedicated
+// GL buffers. No 512 MiB GPU mirror is allocated.
 class GlesPrimitiveProcessor final : public PrimitiveProcessor, public IndexBufferProvider {
  public:
   GlesPrimitiveProcessor(const RegisterFile& register_file, memory::Memory& memory,
-                         SharedMemory& shared_memory, GLuint shared_memory_buffer);
+                         SharedMemory& shared_memory);
   ~GlesPrimitiveProcessor() override;
 
   bool Initialize();
@@ -51,7 +51,7 @@ class GlesPrimitiveProcessor final : public PrimitiveProcessor, public IndexBuff
   bool UploadStagingBuffer(const void* data, size_t size_bytes, GLenum usage, GLuint& buffer_out);
   void DestroyConvertedBuffers();
 
-  GLuint shared_memory_buffer_ = 0;
+  GLuint guest_dma_index_buffer_ = 0;
   GLuint builtin_index_buffer_ = 0;
   size_t builtin_index_buffer_size_ = 0;
   std::vector<ConvertedIndexBuffer> converted_buffers_;
