@@ -136,3 +136,20 @@ O próximo passo funcional é adicionar um modo de tradução GLES no `SpirvShad
 ### Critério de teste
 
 O teste não pode usar shaders GLSL/SPIR-V artificiais como substitutos de microcódigo Xenos. Deve carregar fixtures de microcódigo Xenos vertex/pixel, analisar os fetches, verificar as locations de entrada resultantes, preencher buffers com dados guest conhecidos, executar no contexto GLES e comparar pixels lidos do framebuffer com uma imagem/valor de referência. Até esse teste passar, não declarar atributos Xenos efetivamente vinculados nem desenho funcional.
+
+
+## Tradução opt-in de vertex fetch por atributos (26/12/2026)
+
+O submódulo `fc3-nx`, branch `r36s/xenos-vertex-fetch-contract`, agora preserva o endereço dword de cada `vfetch_full/vfetch_mini` em `ParsedVertexFetchInstruction` e em `Shader::VertexBinding::Attribute`. O tradutor SPIR-V tem um modo opt-in que cria uma entrada `float4` GLES distinta por instrução e, no caminho de tradução, substitui o fetch de shared memory pelo valor já decodificado dessa entrada.
+
+A análise só marca um shader como candidato se todos os fetches ativos usarem diretamente `r0.x`, sem modificadores, e nenhum ALU anterior tiver alterado esse registrador. O modo permanece desativado no runtime até o buffer CPU decodificado ser produzido e ligado às mesmas locations; habilitá-lo antes disso faria o shader consumir atributos sem dados.
+
+Também foi corrigido o erro de compilação anterior em `GlesCommandProcessor::LoadShader`: o tradutor SPIR-V agora é instanciado no escopo em que `TranslateAnalyzedShader` é chamado, com as mesmas features usadas para calcular a chave de modificação.
+
+### Estado desta etapa
+
+- Contrato de entrada SPIR-V por endereço de instrução: implementado, ainda opt-in.
+- Prova conservadora de uso direto de `r0.x`: implementada para a análise linear de execs; casos condicionais antes do primeiro fetch são recusados.
+- Decodificação CPU dos formatos Xenos e ligação ao `GlesVertexFetch`: pendentes.
+- Fixture de microcódigo Xenos e teste de readback de framebuffer: pendentes.
+- A CI deve recompilar o runtime com o novo ponteiro de submódulo antes de considerar esta etapa validada.
