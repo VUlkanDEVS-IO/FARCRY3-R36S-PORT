@@ -4,7 +4,7 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include <GLES3/gl3.h>
+#include <GLES3/gl32.h>
 #include <SDL3/SDL.h>
 
 namespace rex::graphics::gles {
