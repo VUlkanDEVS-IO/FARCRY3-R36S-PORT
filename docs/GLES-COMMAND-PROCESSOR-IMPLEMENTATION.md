@@ -181,3 +181,10 @@ A chave de cada atributo foi ajustada para `instruction_index`, não "dword inde
 A lógica de conversão foi isolada em `vertex_fetch_decode.cpp/.h`, sem dependência de EGL, GLES, memória guest ou `RegisterFile`. O teste `tests/vertex_fetch_decode_test.cpp` cobre UNORM 8_8_8_8, UNORM 2_10_10_10, SNORM 16_16, half-float 16_16, float32, SNORM32 e uint32, além de rejeição de `exp_adjust`. O alvo foi incluído no CTest do bridge.
 
 O target `rexgpu-xenos` agora compila também `platform/r36s/gles/vertex_fetch.cpp` e `vertex_fetch_decode.cpp`; assim, o `GlesCommandProcessor` do plugin e o bridge de host usam a mesma implementação CPU, em vez de depender de arquivos fora da lista de fontes do plugin.
+
+
+### Fixture Xenos analisada pelo parser real
+
+A fixture binária de seis dwords `platform/r36s/gles/fixtures/xenos_vertex_fetch_direct_r0x.ucode` agora tem uma rotina de teste opcional dentro do próprio plugin. Quando `REXGLUE_GLES_FIXTURE_TEST=ON`, o plugin exporta um símbolo C de teste que carrega a fixture, executa `SpirvShader::AnalyzeUcode` e confere binding, formato, stride, registrador de destino, endereço da instrução e operando absoluto `r0.x`. O runner externo carrega o plugin com `dlopen` e chama essa rotina, sem precisar exportar a API C++ interna do SDK.
+
+A rotina é somente de teste e não é incluída nos builds normais. O workflow ARM64 será atualizado para executar esse teste no runner nativo.
