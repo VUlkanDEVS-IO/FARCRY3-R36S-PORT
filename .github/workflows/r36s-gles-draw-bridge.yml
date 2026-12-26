@@ -31,7 +31,7 @@ jobs:
       - name: Install GLES and upstream SDK development dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libfmt-dev cmake ninja-build g++-14 glslang-tools
+          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libegl1-mesa-dev libgl1-mesa-dri libfmt-dev cmake ninja-build g++-14 glslang-tools
       - name: Configure bridge and SDL3 context targets
         run: |
           cmake -S . -B build-gles -G Ninja \
@@ -40,6 +40,6 @@ jobs:
             -DR36S_BUILD_GLES_DRAW_BRIDGE=ON \
             -DR36S_BUILD_SDL_GLES_CONTEXT=ON
       - name: Compile GLES adapters and SDL3 context layer
-        run: cmake --build build-gles --target r36s_xenos_gles_draw r36s_gles_shader_translator_test r36s_sdl_gles_context r36s_gles_version_test --verbose
+        run: cmake --build build-gles --target r36s_xenos_gles_draw r36s_gles_shader_translator_test r36s_sdl_gles_context r36s_gles_version_test r36s_gles_shader_program_test --verbose
       - name: Run SPIR-V translation and GLES version regressions
         run: ctest --test-dir build-gles --output-on-failure
