@@ -1,0 +1,49 @@
+name: R36S EGL/GLES capability probe
+
+on:
+  push:
+    branches: [ "main", "r36s/**" ]
+    paths:
+      - "platform/r36s/gles_capability_probe.cpp"
+      - ".github/workflows/r36s-egl-capability-probe.yml"
+  pull_request:
+    paths:
+      - "platform/r36s/gles_capability_probe.cpp"
+      - ".github/workflows/r36s-egl-capability-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross-compile against Debian Buster EGL/GLES headers and ABI
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work debian:buster-slim bash -euxo pipefail -c '
+            printf "deb [check-valid-until=no] http://archive.debian.org/debian buster main\n" > /etc/apt/sources.list
+            printf "Acquire::Check-Valid-Until \"false\";\nAcquire::AllowInsecureRepositories \"true\";\n" > /etc/apt/apt.conf.d/99archive
+            dpkg --add-architecture arm64
+            apt-get -o Acquire::AllowInsecureRepositories=true update
+            apt-get install -y --no-install-recommends --allow-unauthenticated \
+              g++-aarch64-linux-gnu binutils-aarch64-linux-gnu file \
+              libegl1-mesa-dev:arm64 libgles2-mesa-dev:arm64
+            aarch64-linux-gnu-g++ -std=c++17 -O2 -pipe -Wall -Wextra -Werror \
+              platform/r36s/gles_capability_probe.cpp \
+              -o r36s_gles_capability_probe -ldl -lEGL -lGLESv2
+            file r36s_gles_capability_probe
+            aarch64-linux-gnu-readelf -h r36s_gles_capability_probe | grep -E "Class:|Machine:"
+            REQUIRED="$(aarch64-linux-gnu-readelf --version-info r36s_gles_capability_probe | grep -oE "GLIBC_[0-9]+(\\.[0-9]+)+" | sort -Vu | tail -n1 | sed "s/GLIBC_//" || true)"
+            echo "Maximum required GLIBC: $REQUIRED"
+            if [ -n "$REQUIRED" ] && dpkg --compare-versions "$REQUIRED" gt 2.30; then
+              echo "Binary requires GLIBC $REQUIRED, target is 2.30"; exit 1
+            fi
+            echo "GLIBC compatibility check passed (target <= 2.30)"
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r36s-egl-gles-capability-probe-arm64
+          path: r36s_gles_capability_probe
+          if-no-files-found: error
