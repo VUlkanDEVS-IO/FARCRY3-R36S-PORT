@@ -153,8 +153,10 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
         target_include_directories(r36s_gles_shader_program_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_link_libraries(r36s_gles_shader_program_test PRIVATE
             r36s_sdl_gles_context ${R36S_EGL_LIBRARY} ${R36S_GLESV2_LIBRARY})
+        add_dependencies(r36s_gles_shader_program_test r36s_gles_shader_fixture)
         add_test(NAME r36s_gles_shader_program
-                 COMMAND r36s_gles_shader_program_test)
+                 COMMAND r36s_gles_shader_program_test
+                         ${SPIRV_VERTEX_FIXTURE} ${SPIRV_FRAGMENT_FIXTURE})
         set_tests_properties(r36s_gles_shader_program PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "EGL_PLATFORM=surfaceless;LIBGL_ALWAYS_SOFTWARE=1")
