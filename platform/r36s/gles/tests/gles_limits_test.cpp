@@ -32,7 +32,7 @@ int main() {
   const auto limits = rex::graphics::gles::MakeGlesShaderLimits(caps);
 
   const auto spirv_features =
-      rex::graphics::gles::MakeGlesSpirvFeatures(caps);
+      rex::graphics::gles::MakeGlesSpirvFeatureConfiguration(caps);
   if (!Check(spirv_features.full_draw_index_uint32,
              "GLES 3.x must enable 32-bit index support") ||
       !Check(!spirv_features.vertex_pipeline_stores_and_atomics,
