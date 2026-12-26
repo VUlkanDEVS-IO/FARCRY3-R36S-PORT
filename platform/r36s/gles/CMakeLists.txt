@@ -55,6 +55,7 @@ target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
 target_include_directories(r36s_xenos_gles_draw PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../thirdparty/renderdoc
     ${R36S_GLSLANG_SPIRV_INCLUDE_DIR}
 )
 target_compile_options(r36s_xenos_gles_draw PRIVATE -Wall -Wextra -Wpedantic)
@@ -167,6 +168,7 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
         target_include_directories(r36s_gles_limits_test PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../../thirdparty/renderdoc
             ${R36S_GLSLANG_SPIRV_INCLUDE_DIR}
         )
         target_link_libraries(r36s_gles_limits_test PRIVATE SDL3::SDL3 r36s_gles_shader_translator)
