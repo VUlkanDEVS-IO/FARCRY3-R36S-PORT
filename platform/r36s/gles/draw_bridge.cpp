@@ -31,7 +31,9 @@ bool DrawBridge::IssueDraw(PrimitiveProcessor& primitive_processor) {
 
   // GLES currently has no Xenos tessellation translation. Never reinterpret
   // patch control points as ordinary vertices.
-  if (draw.IsTessellated()) {
+  if (draw.host_vertex_shader_type != Shader::HostVertexShaderType::kVertex) {
+    // Tessellation, point-sprite expansion and rectangle expansion all need
+    // shader variants that the current GLES shader pipeline does not provide.
     last_error_ = GL_INVALID_OPERATION;
     return false;
   }
