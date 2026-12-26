@@ -139,3 +139,31 @@ Sucesso de CI aqui significa build/teste em runner, não execução física na M
 ## 11. Próxima ação concreta
 
 Retomar na branch `r36s/gles-backend-architecture` e fechar o gate físico de GPU antes de escrever mais abstrações: preparar/obter o binário Vulkan probe compatível com GLIBC 2.30, transferir via Paramiko para `/tmp`, executar primeiro o probe read-only de loader/ICD/device/features/queues e salvar log. Em paralelo, preparar o probe SDL3 GLES sem interromper EmulationStation. Com esses resultados, escolher uma trilha e implementar o próximo componente real; não voltar a produzir testes visuais isolados como substituto de integração Xenos.
+
+
+## 12. Addendum — probe físico e retomada (25/12/2026)
+
+### Vulkan probe executado no R36S
+
+O artefato `darkzzz-vulkan-probe-r36s-arm64` foi obtido da Actions run #28 da branch `feature/arkos-launcher-package`, ZIP SHA-256 conferido: `bfe07eb40f6c550e07766c45b81fc1316fd764905f680a34a3b589cb5bd3a20f`. Os três executáveis foram enviados por SFTP/Paramiko para `/tmp`; o probe básico foi executado no próprio R36S sem parar EmulationStation.
+
+Saída essencial:
+
+- Loader API: `1.1.0` (requested instance API `1.1.0`).
+- Só 2 extensões de instância.
+- `VK_KHR_surface`, `VK_KHR_display`, XCB, Wayland e `VK_KHR_get_physical_device_properties2`: ausentes.
+- `vkCreateInstance: -9` = `VK_ERROR_INCOMPATIBLE_DRIVER`.
+
+**Conclusão comprovada:** o Vulkan loader padrão do ArkOS não consegue criar uma instância Vulkan nesta instalação. Não há base para integrar o Xenos Vulkan no estado atual. A trilha Vulkan padrão fica bloqueada; ICD privado/driver custom é pesquisa separada, não próximo passo do runtime.
+
+### Próxima trilha recomendada
+
+Como EGL/GLES e o userspace Mali-G31 estão presentes, e existe registro anterior de SDL3 GLES 3.2 funcional no aparelho, a continuação prática é desenvolver o backend GLES real sobre o `PrimitiveProcessor` original. Isso não significa que o renderer Xenos já funcione. O teste de triângulo da CI é apenas artefato auxiliar e não será tratado como progresso de integração do jogo.
+
+### CI draw bridge — falhas identificadas e correções
+
+- A falha inicial do workflow `r36s-gles-draw-bridge` era ausência de `fmt/format.h`; foi corrigida adicionando `libfmt-dev` ao ambiente CI (commit `118c5f5c8986184766e824b1fd268dad3af93124`).
+- A execução seguinte passou dessa dependência e revelou que os headers upstream usam `std::endian`, portanto exigem C++20; o target estava configurado incorretamente como C++17.
+- Corrigido `platform/r36s/gles/CMakeLists.txt` para `cxx_std_20` no commit `d7acbb470cf02b6341330891c015cd3dcb5e64f5`. A validação CI deste commit ainda precisa ser confirmada.
+
+Backlog atualizado: o probe Vulkan read-only está concluído e bloqueou a rota do loader padrão. Permanecem pendentes WSI/swapchain Vulkan (somente se ICD privado for retomado), execução física controlada do SDL3 GLES se necessária, e principalmente completar a integração de produção do renderer GLES: `IssueDraw`, index/vertex fetch, shader translator, estado, texturas/eDRAM e recursos.
