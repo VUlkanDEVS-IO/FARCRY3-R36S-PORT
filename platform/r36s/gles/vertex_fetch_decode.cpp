@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdint>
 
 namespace rex::graphics::gles {
@@ -90,10 +91,11 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
                                 std::string& diagnostic) {
   std::fill(output, output + 4, 0.0f);
   diagnostic.clear();
-  if (!source || format.exp_adjust != 0) {
-    diagnostic = "null vertex data or non-zero Xenos exponent adjustment";
+  if (!source) {
+    diagnostic = "null Xenos vertex attribute data";
     return false;
   }
+  bool decoded = false;
   switch (format.format) {
     case xenos::VertexFormat::k_8_8_8_8:
     case xenos::VertexFormat::k_2_10_10_10:
@@ -140,7 +142,8 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
       const uint32_t offsets[4] = {0, 8, 16, 24};
       const uint32_t words[4] = {0, 0, 0, 0};
       decode_packed(widths, offsets, words);
-      return true;
+      decoded = true;
+      break;
     }
     case xenos::VertexFormat::k_2_10_10_10: {
       const uint32_t widths[4] = {10, 10, 10, 2};
@@ -174,7 +177,8 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
           output[c] = DecodeIntegerComponent(raw, 16, is_signed, is_integer, signed_mode);
         }
       }
-      return true;
+      decoded = true;
+      break;
     }
     case xenos::VertexFormat::k_16_16_FLOAT:
     case xenos::VertexFormat::k_16_16_16_16_FLOAT: {
@@ -189,7 +193,8 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
           output[c] = HalfToFloat(ReadU16(source + word * 4 + lane * 2));
         }
       }
-      return true;
+      decoded = true;
+      break;
     }
     case xenos::VertexFormat::k_32:
     case xenos::VertexFormat::k_32_32:
@@ -200,7 +205,8 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
           output[c] = DecodeIntegerComponent(raw, 32, is_signed, is_integer, signed_mode);
         }
       }
-      return true;
+      decoded = true;
+      break;
     }
     case xenos::VertexFormat::k_32_FLOAT:
     case xenos::VertexFormat::k_32_32_FLOAT:
@@ -215,12 +221,30 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
           output[c] = std::bit_cast<float>(ReadU32(source + c * 4));
         }
       }
-      return true;
+      decoded = true;
+      break;
     }
     default:
       diagnostic = "unsupported Xenos vertex format for CPU attribute decoding";
       return false;
   }
+  if (!decoded) {
+    diagnostic = "Xenos vertex format did not produce a decoded attribute";
+    return false;
+  }
+  if (format.exp_adjust) {
+    const float scale = std::ldexp(1.0f, format.exp_adjust);
+    if (!std::isfinite(scale) || scale == 0.0f) {
+      diagnostic = "Xenos vertex exponent adjustment is outside finite float32 range";
+      return false;
+    }
+    for (uint32_t component = 0; component < component_count; ++component) {
+      if (used & (UINT32_C(1) << component)) {
+        output[component] *= scale;
+      }
+    }
+  }
+  return true;
 }
 
 }  // namespace rex::graphics::gles
