@@ -174,3 +174,10 @@ Formatos com `exp_adjust` não nulo, arredondamento de índice e layouts fora do
 ### Identidade estável das entradas GLES
 
 A chave de cada atributo foi ajustada para `instruction_index`, não "dword index": o upstream percorre microcódigo em instruções de três dwords e `instr_offset` é o índice da instrução. Assim, o fixture de seis dwords tem a instrução `vfetch_full` no índice 1 (offset de palavra 3). O tradutor, o metadata analyzer, o command processor e o helper CPU usam agora a mesma chave sem ambiguidade.
+
+
+## Decodificador CPU separado e testes (26/12/2026)
+
+A lógica de conversão foi isolada em `vertex_fetch_decode.cpp/.h`, sem dependência de EGL, GLES, memória guest ou `RegisterFile`. O teste `tests/vertex_fetch_decode_test.cpp` cobre UNORM 8_8_8_8, UNORM 2_10_10_10, SNORM 16_16, half-float 16_16, float32, SNORM32 e uint32, além de rejeição de `exp_adjust`. O alvo foi incluído no CTest do bridge.
+
+O target `rexgpu-xenos` agora compila também `platform/r36s/gles/vertex_fetch.cpp` e `vertex_fetch_decode.cpp`; assim, o `GlesCommandProcessor` do plugin e o bridge de host usam a mesma implementação CPU, em vez de depender de arquivos fora da lista de fontes do plugin.
