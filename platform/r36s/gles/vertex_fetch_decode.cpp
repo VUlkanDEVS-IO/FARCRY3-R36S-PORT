@@ -150,7 +150,8 @@ bool DecodeXenosVertexAttribute(const GlesVertexFetchFormat& format,
       const uint32_t offsets[4] = {0, 10, 20, 30};
       const uint32_t words[4] = {0, 0, 0, 0};
       decode_packed(widths, offsets, words);
-      return true;
+      decoded = true;
+      break;
     }
     case xenos::VertexFormat::k_10_11_11: {
       const uint32_t widths[4] = {11, 11, 10, 0};
