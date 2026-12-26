@@ -19,7 +19,7 @@ The active fetch is `vfetch_full r1.xyzw, r0.x, vf0`. It has one active vertex b
 
 - Shader type: vertex.
 - One vertex binding and one active attribute.
-- Attribute instruction address: dword 1.
+- Attribute instruction address: instruction 1.
 - Attribute destination: temporary register r1.
 - Index operand: absolute r0.x, unmodified.
 - `vertex_fetch_attributes_supported()`: true.
