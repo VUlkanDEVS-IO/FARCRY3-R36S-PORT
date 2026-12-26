@@ -169,3 +169,8 @@ Formatos com `exp_adjust` não nulo, arredondamento de índice e layouts fora do
 - A CI ARM64 deve compilar o ponteiro atualizado do submódulo e o novo caminho de IssueDraw.
 - Ainda falta uma fixture de microcódigo Xenos real que prove análise, tradução, decodificação, atributos ativos e framebuffer readback com pixel esperado.
 - Não declarar draw funcional ou jogo jogável antes desses testes e do teste físico no Mali-G31.
+
+
+### Identidade estável das entradas GLES
+
+A chave de cada atributo foi ajustada para `instruction_index`, não "dword index": o upstream percorre microcódigo em instruções de três dwords e `instr_offset` é o índice da instrução. Assim, o fixture de seis dwords tem a instrução `vfetch_full` no índice 1 (offset de palavra 3). O tradutor, o metadata analyzer, o command processor e o helper CPU usam agora a mesma chave sem ambiguidade.
