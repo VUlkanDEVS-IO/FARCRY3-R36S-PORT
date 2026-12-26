@@ -1,0 +1,61 @@
+name: R36S GLES plugin ARM64 Clang build
+
+on:
+  push:
+    branches: ["r36s/gles-backend-architecture"]
+    paths:
+      - "upstream/fc3-nx"
+      - ".github/workflows/r36s-gles-plugin-clang.yml"
+  pull_request:
+    paths:
+      - "upstream/fc3-nx"
+      - ".github/workflows/r36s-gles-plugin-clang.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-gles-plugin-arm64:
+    # Native ARM64 runner: validates the actual plugin with Clang, not a host-only shim.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Fetch pinned ReXGlue third-party sources
+        working-directory: upstream/fc3-nx/sdk
+        run: python3 tools/fetch_thirdparty.py
+
+      - name: Install Clang and Linux SDL/EGL/GLES development dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-18 cmake ninja-build pkg-config \
+            libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev \
+            libasound2-dev libpulse-dev libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libudev-dev \
+            libdbus-1-dev libibus-1.0-dev libpipewire-0.3-dev libsamplerate0-dev
+
+      - name: Configure ReXGlue for the GLES-only backend
+        run: |
+          cmake -S upstream/fc3-nx/sdk -B build-r36s-gles-plugin -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-18 \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DREXGLUE_USE_GLES=ON \
+            -DREXGLUE_USE_VULKAN=OFF \
+            -DREXGLUE_USE_D3D12=OFF \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF
+
+      - name: Compile the runtime-loaded Xenos GLES plugin
+        run: cmake --build build-r36s-gles-plugin --target rexgpu-xenos --parallel 2 --verbose
+
+      - name: Verify plugin architecture and linked GLES dependencies
+        run: |
+          file upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so
+          readelf -h upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so | grep -E "Class:|Machine:"
+          readelf -d upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so | grep -E "NEEDED.*(EGL|GLES|SDL3)"
