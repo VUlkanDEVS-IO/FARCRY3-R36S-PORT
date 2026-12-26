@@ -62,6 +62,7 @@ add_library(r36s_xenos_gles_draw OBJECT
     primitive_processor.cpp
     shared_memory.cpp
     vertex_fetch.cpp
+    vertex_fetch_decode.cpp
     edram_capabilities.cpp
     xenos_shader_pipeline.cpp
     xenos_shader_runtime.cpp
@@ -79,6 +80,18 @@ target_link_libraries(r36s_xenos_gles_draw PRIVATE r36s_gles_shader_translator)
 # Host-only translation regression test. Cross builds compile the library for
 # AArch64 but never try to execute a target binary on the runner.
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+    add_executable(r36s_gles_vertex_fetch_decode_test
+        tests/vertex_fetch_decode_test.cpp
+        vertex_fetch_decode.cpp
+    )
+    target_compile_features(r36s_gles_vertex_fetch_decode_test PRIVATE cxx_std_23)
+    target_include_directories(r36s_gles_vertex_fetch_decode_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+    )
+    target_compile_options(r36s_gles_vertex_fetch_decode_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME r36s_gles_vertex_fetch_decode COMMAND r36s_gles_vertex_fetch_decode_test)
+
     find_program(GLSLANG_VALIDATOR glslangValidator)
     if(GLSLANG_VALIDATOR)
         set(SPIRV_VERTEX_FIXTURE ${CMAKE_CURRENT_BINARY_DIR}/tests/basic_vertex.spv)
