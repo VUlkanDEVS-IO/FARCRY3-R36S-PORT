@@ -153,3 +153,19 @@ Também foi corrigido o erro de compilação anterior em `GlesCommandProcessor::
 - Decodificação CPU dos formatos Xenos e ligação ao `GlesVertexFetch`: pendentes.
 - Fixture de microcódigo Xenos e teste de readback de framebuffer: pendentes.
 - A CI deve recompilar o runtime com o novo ponteiro de submódulo antes de considerar esta etapa validada.
+
+
+## CPU vertex-fetch decoding and IssueDraw binding (26/12/2026)
+
+O submódulo `fc3-nx` foi avançado até o commit `277d85e6731dd8e1f22be74d4726e5420c5a5e22` na branch `r36s/xenos-vertex-fetch-contract`. A análise de shader também recusa o modo de atributos se qualquer instrução ALU ler `r0.x`, pois o índice de vértice recebido pelo shader será rebased pelo draw compactado. Isso evita alterar cálculos do shader que reutilizem esse registrador fora do fetch.
+
+No port, `GlesVertexFetch` agora identifica entradas pelo endereço dword da instrução Xenos, copia o intervalo necessário da memória guest respeitando stride, offset, tamanho do fetch constant e endian, decodifica em CPU os formatos Xenos packed 8_8_8_8, 2_10_10_10, 10_11_11, 11_11_10, 16-bit normalizados/inteiros, half-float e formatos 32-bit inteiros/float, e produz um fluxo intercalado de `float4` para as locations GLES.
+
+`GlesCommandProcessor::IssueDraw` seleciona a variante opt-in apenas quando a análise prova o contrato direto de `r0.x`, deriva o intervalo de vértices dos índices processados, rebasa os índices para o VBO compacto e chama `GlesVertexFetch::Upload/Bind` antes do draw. A validação do programa exige as entradas `float4` e locations esperadas.
+
+Formatos com `exp_adjust` não nulo, arredondamento de índice e layouts fora do contrato continuam recusados. A decodificação CPU não substitui ainda os bindings de constantes, texturas/samplers e outros recursos do shader; o programa permanece sujeito a essas validações.
+
+### Validação pendente
+- A CI ARM64 deve compilar o ponteiro atualizado do submódulo e o novo caminho de IssueDraw.
+- Ainda falta uma fixture de microcódigo Xenos real que prove análise, tradução, decodificação, atributos ativos e framebuffer readback com pixel esperado.
+- Não declarar draw funcional ou jogo jogável antes desses testes e do teste físico no Mali-G31.
