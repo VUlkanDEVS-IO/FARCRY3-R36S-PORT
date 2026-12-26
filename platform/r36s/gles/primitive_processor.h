@@ -55,7 +55,8 @@ class GlesPrimitiveProcessor final : public PrimitiveProcessor, public IndexBuff
   bool UploadStagingBuffer(const void* data, size_t size_bytes, GLenum usage, GLuint& buffer_out);
   void DestroyConvertedBuffers();
 
-  const RegisterFile& registers_;\n  memory::Memory& guest_memory_;
+  const RegisterFile& registers_;
+  memory::Memory& guest_memory_;
   GLuint guest_dma_index_buffer_ = 0;
   GLuint builtin_index_buffer_ = 0;
   size_t builtin_index_buffer_size_ = 0;
