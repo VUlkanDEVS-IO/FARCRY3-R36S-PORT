@@ -115,3 +115,24 @@ A implementação GLES de `CommandProcessor::IssueDraw` agora:
 Isto liga o caminho real de submissão GL ao método virtual `IssueDraw`, mas **não fecha ainda a renderização de Far Cry 3**. Os shaders Xenos normais podem exigir shared memory/SSBO, vertex fetch, constantes, texturas e estado raster que ainda não estão vinculados; nesses casos o método falha de forma explícita, em vez de enviar um draw inválido. `IssueCopy`, resolves/eDRAM, apresentação e execução física no Mali-G31 continuam pendentes.
 
 O workflow ARM64 deve validar a compilação desta alteração antes de ela ser considerada aceita. Um build verde comprova compilação e link do plugin, não a correção visual nem gameplay.
+
+
+## Contrato de vertex fetch Xenos para GLES (26/12/2026)
+
+A inspeção do tradutor upstream `sdk/src/graphics/pipeline/shader/spirv_translator_fetch.cpp` confirmou que `SpirvShaderTranslator::ProcessVertexFetchInstruction` implementa `vfetch_full/vfetch_mini` calculando o endereço a partir dos fetch constants e lendo os dwords com `LoadUint32FromSharedMemory`. Portanto, a tradução atual não transforma os resultados dos fetches em atributos de entrada GLES; ela mantém a dependência de memória compartilhada no shader.
+
+O helper `platform/r36s/gles/GlesVertexFetch` faz staging de buffers e configura atributos GLES, mas isso, isoladamente, não pode substituir os loads de shared memory emitidos pelo tradutor. Ligar esse helper ao VAO sem mudar a semântica do shader produziria entradas que o shader não consome.
+
+### Primeira correção de segurança
+
+No submódulo, branch `r36s/xenos-vertex-fetch-contract`, commit `04ee944463141f9f33c1a662651aa28e41bb2878`, a validação do programa passou a comparar os registradores de resultado de vertex fetch descobertos na análise Xenos com as locations efetivamente expostas em `GL_PROGRAM_INPUT`. Se o shader Xenos declara fetches mas o programa GLES não expõe atributos, o draw é recusado com diagnóstico explícito. Também são recusadas locations sem correspondência, arrays inesperados e mapeamentos incompletos.
+
+Esta correção evita que um shader sem entradas GLES passe pelo caminho de desenho como se a geometria estivesse vinculada. Ela não implementa ainda o fetch via atributos e não remove a dependência de shared memory/SSBO.
+
+### Próxima alteração de tradutor
+
+O próximo passo funcional é adicionar um modo de tradução GLES no `SpirvShaderTranslator` que substitua cada resultado de vertex fetch por uma entrada `Input` explícita, com location estável derivada do registrador Xenos, e preservar a semântica de vfetch_full/vfetch_mini, offset, stride, índice, endian, formato e componentes. O lado CPU deverá decodificar os dados da memória guest para um layout de atributos que corresponda exatamente ao shader. Só depois dessa mudança o `GlesVertexFetch` poderá ser conectado ao VAO sem produzir um caminho paralelo que o shader não utiliza.
+
+### Critério de teste
+
+O teste não pode usar shaders GLSL/SPIR-V artificiais como substitutos de microcódigo Xenos. Deve carregar fixtures de microcódigo Xenos vertex/pixel, analisar os fetches, verificar as locations de entrada resultantes, preencher buffers com dados guest conhecidos, executar no contexto GLES e comparar pixels lidos do framebuffer com uma imagem/valor de referência. Até esse teste passar, não declarar atributos Xenos efetivamente vinculados nem desenho funcional.
