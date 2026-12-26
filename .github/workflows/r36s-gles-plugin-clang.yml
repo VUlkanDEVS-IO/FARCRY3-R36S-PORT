@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang-18 cmake ninja-build pkg-config \
+            clang-18 libc++-18-dev libc++abi-18-dev cmake ninja-build pkg-config \
             libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev \
             libasound2-dev libpulse-dev libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev \
             libxcursor-dev libxfixes-dev libxi-dev libxtst-dev libxss-dev libxkbcommon-dev \
@@ -45,6 +45,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang-18 \
             -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_CXX_FLAGS=-stdlib=libc++ \
             -DREXGLUE_USE_GLES=ON \
             -DREXGLUE_USE_VULKAN=OFF \
             -DREXGLUE_USE_D3D12=OFF \
