@@ -58,6 +58,30 @@ int main() {
   const float expected_2101010[] = {1.0f, 512.0f / 1023.0f, 0.0f, 1.0f};
   if (!Check("2_10_10_10 UNORM", unorm2101010, packed_bytes, expected_2101010)) return 1;
 
+  const uint32_t packed_101111 =
+      UINT32_C(2047) | (UINT32_C(1024) << 11) | (UINT32_C(1023) << 22);
+  const uint8_t packed_101111_bytes[] = {
+      static_cast<uint8_t>(packed_101111),
+      static_cast<uint8_t>(packed_101111 >> 8),
+      static_cast<uint8_t>(packed_101111 >> 16),
+      static_cast<uint8_t>(packed_101111 >> 24)};
+  const GlesVertexFetchFormat unorm101111{VertexFormat::k_10_11_11, 0x7, false, false,
+                                           zero_clamp, 0};
+  const float expected_101111[] = {1.0f, 1024.0f / 2047.0f, 1.0f, 0.0f};
+  if (!Check("10_11_11 UNORM", unorm101111, packed_101111_bytes, expected_101111)) return 1;
+
+  const uint32_t packed_111110 =
+      UINT32_C(1023) | (UINT32_C(1024) << 10) | (UINT32_C(2047) << 21);
+  const uint8_t packed_111110_bytes[] = {
+      static_cast<uint8_t>(packed_111110),
+      static_cast<uint8_t>(packed_111110 >> 8),
+      static_cast<uint8_t>(packed_111110 >> 16),
+      static_cast<uint8_t>(packed_111110 >> 24)};
+  const GlesVertexFetchFormat unorm111110{VertexFormat::k_11_11_10, 0x7, false, false,
+                                           zero_clamp, 0};
+  const float expected_111110[] = {1.0f, 1024.0f / 2047.0f, 1.0f, 0.0f};
+  if (!Check("11_11_10 UNORM", unorm111110, packed_111110_bytes, expected_111110)) return 1;
+
   const uint32_t packed_1616 = UINT32_C(0x80007FFF);
   const uint8_t signed16_bytes[] = {
       static_cast<uint8_t>(packed_1616),
@@ -80,6 +104,18 @@ int main() {
   const float expected_half2[] = {1.0f, -2.0f, 0.0f, 0.0f};
   if (!Check("16_16_FLOAT", half2, half_bytes, expected_half2)) return 1;
 
+  const uint32_t half4_word0 = UINT32_C(0xC0003C00);
+  const uint32_t half4_word1 = UINT32_C(0xB8003800);
+  const uint8_t half4_bytes[] = {
+      static_cast<uint8_t>(half4_word0), static_cast<uint8_t>(half4_word0 >> 8),
+      static_cast<uint8_t>(half4_word0 >> 16), static_cast<uint8_t>(half4_word0 >> 24),
+      static_cast<uint8_t>(half4_word1), static_cast<uint8_t>(half4_word1 >> 8),
+      static_cast<uint8_t>(half4_word1 >> 16), static_cast<uint8_t>(half4_word1 >> 24)};
+  const GlesVertexFetchFormat half4{VertexFormat::k_16_16_16_16_FLOAT, 0xF, false,
+                                     false, zero_clamp, 0};
+  const float expected_half4[] = {1.0f, -2.0f, 0.5f, -0.5f};
+  if (!Check("16_16_16_16_FLOAT", half4, half4_bytes, expected_half4)) return 1;
+
   const uint32_t float_bits = std::bit_cast<uint32_t>(1.25f);
   const uint8_t float_bytes[] = {
       static_cast<uint8_t>(float_bits),
@@ -90,6 +126,21 @@ int main() {
                                       zero_clamp, 0};
   const float expected_float1[] = {1.25f, 0.0f, 0.0f, 0.0f};
   if (!Check("32_FLOAT", float1, float_bytes, expected_float1)) return 1;
+
+  const uint32_t float3_bits[] = {
+      std::bit_cast<uint32_t>(1.0f), std::bit_cast<uint32_t>(-1.0f),
+      std::bit_cast<uint32_t>(2.5f)};
+  const uint8_t float3_bytes[] = {
+      static_cast<uint8_t>(float3_bits[0]), static_cast<uint8_t>(float3_bits[0] >> 8),
+      static_cast<uint8_t>(float3_bits[0] >> 16), static_cast<uint8_t>(float3_bits[0] >> 24),
+      static_cast<uint8_t>(float3_bits[1]), static_cast<uint8_t>(float3_bits[1] >> 8),
+      static_cast<uint8_t>(float3_bits[1] >> 16), static_cast<uint8_t>(float3_bits[1] >> 24),
+      static_cast<uint8_t>(float3_bits[2]), static_cast<uint8_t>(float3_bits[2] >> 8),
+      static_cast<uint8_t>(float3_bits[2] >> 16), static_cast<uint8_t>(float3_bits[2] >> 24)};
+  const GlesVertexFetchFormat float3{VertexFormat::k_32_32_32_FLOAT, 0x7, false,
+                                      false, zero_clamp, 0};
+  const float expected_float3[] = {1.0f, -1.0f, 2.5f, 0.0f};
+  if (!Check("32_32_32_FLOAT", float3, float3_bytes, expected_float3)) return 1;
 
   const uint32_t signed_min = UINT32_C(0x80000000);
   const uint8_t signed32_bytes[] = {
