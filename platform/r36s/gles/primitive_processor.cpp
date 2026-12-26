@@ -9,7 +9,7 @@ namespace rex::graphics::gles {
 GlesPrimitiveProcessor::GlesPrimitiveProcessor(const RegisterFile& register_file,
                                                memory::Memory& memory,
                                                SharedMemory& shared_memory)
-    : PrimitiveProcessor(register_file, memory, shared_memory), guest_memory_(memory) {}
+    : PrimitiveProcessor(register_file, memory, shared_memory),\n      registers_(register_file), guest_memory_(memory) {}
 
 GlesPrimitiveProcessor::~GlesPrimitiveProcessor() {
   Shutdown(true);
@@ -163,7 +163,7 @@ bool GlesPrimitiveProcessor::GetVertexIndexRange(const ProcessingResult& draw,
     return false;
   }
 
-  const uint32_t base_index = register_file_.Get<reg::VGT_INDX_OFFSET>().indx_offset;
+  const uint32_t base_index = registers_.Get<reg::VGT_INDX_OFFSET>().indx_offset;
   if (draw.index_buffer_type == ProcessedIndexBufferType::kNone) {
     const uint64_t last = uint64_t(base_index) + draw.host_draw_vertex_count - 1;
     if (last > xenos::kVertexIndexMask) {
