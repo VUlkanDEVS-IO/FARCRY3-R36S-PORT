@@ -183,3 +183,18 @@ A ponte `DrawBridge::IssueDraw` foi reforçada no commit `b58abb4bb2a4a1fac0e557
 O contrato de `IndexBufferProvider::Resolve` foi documentado em `abbca5f67d26704c8e6febe3153c97acff168973`: `kGuestDMA` usa shared memory + `guest_index_base`; `kHostConverted` resolve o handle convertido; `kHostBuiltinForAuto/DMA` resolve o buffer built-in + offset. O provider real e o shared-memory GLES ainda não foram implementados; portanto a ponte compilada ainda não é um backend executável integrado.
 
 **Validação atual:** workflow `R36S GLES draw bridge compile` run #11 passou integralmente no commit `b58abb4bb2a4a1fac0e557f5d3329a2cdea219e8`, incluindo checkout do submódulo, instalação de dependências, configuração CMake e compilação do target contra os headers upstream reais. O run #12, que só acrescenta documentação de contrato, estava em execução na última consulta. Isto comprova compilação host do target, não execução GPU física.
+
+### Adapter GLES — memória e índices, primeira implementação
+
+A branch agora contém os primeiros adaptadores concretos do caminho de índices:
+- `GlesSharedMemory`: usa a infraestrutura de invalidation/watch do upstream sem alocar um espelho GPU de 512 MiB. `UploadRanges` marca páginas válidas; os consumidores iniciais leem memória guest pela CPU e fazem upload seletivo. Isto **não** substitui a futura implementação de vertex fetch/texturas em GPU.
+- `GlesPrimitiveProcessor`: deriva do `PrimitiveProcessor` upstream e configura capacidades GLES 3 (índices 32-bit, triangle fans e line loops nativos; quad lists convertidos; expansão de point/rectangle ainda não suportada pelo shader pipeline).
+- Guest DMA: só aceita índices que já estejam em endian host (`host_shader_index_endian == kNone`), lê apenas o intervalo requisitado da memória física e o envia para um EBO reutilizável via `glBufferData`. Isso evita reservar 512 MiB de memória GPU.
+- Índices convertidos e built-in: staging CPU temporário e buffers GL próprios; staging é liberado logo após o upload; buffers convertidos são limpos no fim do frame.
+- `DrawBridge` rejeita explicitamente todos os `host_vertex_shader_type` não-kVertex (tessellation, point-sprite e rectangle expansion) até que existam shaders equivalentes; restaura primitive-restart e binding EBO após cada draw.
+
+A validação de compilação host e cross-compile ARM64 encontrou que `PrimitiveProcessor::memory_` é privado; a classe GLES passou a reter a referência `guest_memory_` recebida no construtor. A falha foi corrigida.
+
+**Validação ARM64:** workflow `R36S ARM64 platform probe` run #58 passou integralmente no commit `3556e020d22926bc052f72cc12856fb323727db0`. Compilou `r36s_probe` e os objetos da ponte GLES com GCC 14 AArch64; `readelf` confirmou arquitetura AArch64 nos objetos e executável. Isto é cross-compilation, não execução física do renderer.
+
+**Próximo bloqueio técnico:** o provider de índices agora existe, mas ainda não há CommandProcessor GLES integrado, vertex fetch/binding de atributos, tradutor de shaders, pipeline de pixel/fragment, textura, render target/eDRAM ou apresentação final. `GlesSharedMemory` é deliberadamente CPU-only até cada consumidor implementar upload seletivo. Nenhum binário do jogo foi gerado nem enviado ao aparelho.
