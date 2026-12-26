@@ -179,6 +179,7 @@ if(R36S_BUILD_SDL_GLES_CONTEXT)
         target_include_directories(r36s_gles_shader_program_test PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${CMAKE_CURRENT_SOURCE_DIR}/../../../upstream/fc3-nx/sdk/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../../thirdparty/renderdoc
             ${R36S_GLSLANG_SPIRV_INCLUDE_DIR}
         )
         target_sources(r36s_gles_shader_program_test PRIVATE xenos_shader_pipeline.cpp)
