@@ -200,3 +200,6 @@ O decodificador também aplica `exp_adjust` via escala binária `2^n`, como o tr
 ### Verificação do SPIR-V produzido por full/mini
 
 O fixture test agora também executa `SpirvShaderTranslator::TranslateAnalyzedShader` com `gles_vertex_fetch_attributes` habilitado. Ele percorre o módulo SPIR-V resultante e verifica que existem exatamente dois `OpVariable` de entrada com `Location 0` e `Location 1`. Isso fecha a verificação estática da cadeia microcódigo Xenos → metadados de fetch → entradas reais do shader GLES; não equivale ainda a um draw real nem a um framebuffer readback no Mali-G31.
+
+
+A fixture foi refinada para escrever o resultado de `vfetch_full` em `r1` e o resultado de `vfetch_mini` em `r2`, preservando o índice comum `r0.x`. O teste do tradutor verifica que os dois resultados viram inputs GLES independentes (locations 0 e 1), e não apenas duas instruções sobrescrevendo o mesmo registrador.
