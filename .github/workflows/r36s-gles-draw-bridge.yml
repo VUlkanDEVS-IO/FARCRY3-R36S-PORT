@@ -31,7 +31,7 @@ jobs:
       - name: Install GLES and upstream SDK development dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libegl1-mesa-dev libgl1-mesa-dri libvulkan-dev glslang-dev libfmt-dev cmake ninja-build g++-14 glslang-tools
+          sudo apt-get install -y --no-install-recommends libgles2-mesa-dev libegl1-mesa-dev libgl1-mesa-dri libvulkan-dev libfmt-dev cmake ninja-build g++-14 glslang-tools
       - name: Configure bridge and SDL3 context targets
         run: |
           cmake -S . -B build-gles -G Ninja \
