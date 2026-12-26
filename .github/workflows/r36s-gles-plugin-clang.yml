@@ -109,3 +109,4 @@ jobs:
 
 # SPIRV-Cross is built from the immutable Khronos commit pinned above.
 # Keep this ARM64 job covering the opt-in Xenos vertex-fetch translator path.
+# Rebuild the runtime against the CPU-decoded Xenos vertex-fetch integration.
