@@ -200,3 +200,16 @@ A validação de compilação host e cross-compile ARM64 encontrou que `Primitiv
 **Próximo bloqueio técnico:** o provider de índices agora existe, mas ainda não há CommandProcessor GLES integrado, vertex fetch/binding de atributos, tradutor de shaders, pipeline de pixel/fragment, textura, render target/eDRAM ou apresentação final. `GlesSharedMemory` é deliberadamente CPU-only até cada consumidor implementar upload seletivo. Nenhum binário do jogo foi gerado nem enviado ao aparelho.
 
 Validação adicional: o workflow `R36S GLES draw bridge compile` run #31 também passou integralmente no commit `3556e020d22926bc052f72cc12856fb323727db0`. Assim, a versão que inclui o provider de índices e o tracker de memória passou tanto no compilador host GCC 14 quanto no cross-compiler AArch64 GCC 14.
+
+### Shader translation — first real code and regression
+
+The branch now includes `GlesShaderTranslator` and a pinned static SPIRV-Cross dependency:
+- SPIRV-Cross release tag `vulkan-sdk-1.4.363.0`, immutable commit `f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7`.
+- The wrapper selects GLSL ES 3.20, validates the requested SPIR-V stage, remaps descriptor-set resources into GLES UBO/SSBO/image/texture binding namespaces, combines separate image/sampler pairs and checks required extensions against caller-supplied device capabilities.
+- Unsupported resource classes fail closed. Clip-space correction and Y flip are explicit options.
+- Added host CTest fixtures for vertex UBO remapping and fragment separate-image/sampler combination.
+- Added `THIRD_PARTY_NOTICES.md` with the dependency version and dual-license notice.
+
+**Validation:** host workflow `R36S GLES draw bridge compile` run #50 passed, including CMake configure, compilation, generated synthetic SPIR-V fixtures, and CTest shader translation regression on commit `3e153b6d81a5cc10fb933840b7b6c008f576d961`.
+
+This is the first shader translation layer, not yet a real game shader pipeline. No Xenos microcode from the user's game has been tested through this wrapper; it is not yet connected to the upstream `Shader` cache or GLES CommandProcessor, and GLSL has not yet been compiled by the R36S Mali driver. Physical GLES capability discovery and actual game shader verification remain next.
