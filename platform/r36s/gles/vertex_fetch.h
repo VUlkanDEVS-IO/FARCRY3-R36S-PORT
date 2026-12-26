@@ -33,6 +33,8 @@ struct GlesVertexBinding {
   // upload. Shader-visible guest vertex-index preservation is a separate
   // uniform/builtin translation concern and must be handled by the caller.
   GLint base_vertex = 0;
+  // Add to the GLES vertex ID to reconstruct the original Xenos vertex index.
+  uint32_t guest_vertex_index_bias = 0;
   std::vector<GlesVertexAttribute> attributes;
 };
 
