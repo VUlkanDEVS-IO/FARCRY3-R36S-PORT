@@ -108,3 +108,4 @@ jobs:
           readelf -d upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so | grep -E "NEEDED.*(EGL|GLES|SDL3)"
 
 # SPIRV-Cross is built from the immutable Khronos commit pinned above.
+# Keep this ARM64 job covering the opt-in Xenos vertex-fetch translator path.
