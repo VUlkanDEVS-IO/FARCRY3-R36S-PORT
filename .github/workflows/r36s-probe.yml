@@ -17,7 +17,7 @@ jobs:
       - name: Install AArch64 cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu
+          sudo apt-get install -y cmake ninja-build gcc-14-aarch64-linux-gnu g++-14-aarch64-linux-gnu binutils-aarch64-linux-gnu
       - name: Configure for RK3326 Cortex-A35
         run: |
           cmake -S . -B out/probe-r36s -G Ninja \
