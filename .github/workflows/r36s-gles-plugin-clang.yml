@@ -25,7 +25,7 @@ jobs:
           submodules: recursive
 
       - name: Fetch pinned ReXGlue third-party sources
-        working-directory: upstream/fc3-nx/sdk
+        working-directory: upstream/fc3-nx
         run: python3 tools/fetch_thirdparty.py
 
       - name: Install Clang and Linux SDL/EGL/GLES development dependencies
