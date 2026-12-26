@@ -215,3 +215,13 @@ The branch now includes `GlesShaderTranslator` and a pinned static SPIRV-Cross d
 This is the first shader translation layer, not yet a real game shader pipeline. No Xenos microcode from the user's game has been tested through this wrapper; it is not yet connected to the upstream `Shader` cache or GLES CommandProcessor, and GLSL has not yet been compiled by the R36S Mali driver. Physical GLES capability discovery and actual game shader verification remain next.
 
 Cross-validation adicional: workflow `R36S ARM64 platform probe` run #77 passou no mesmo commit `3e153b6d81a5cc10fb933840b7b6c008f576d961`, compilando também o static translator SPIRV-Cross e confirmando arquitetura AArch64 nos artefatos do target. Portanto, a versão com a camada SPIR-V -> GLSL ES passa no build host + CTest e no cross-compile AArch64. Ainda não foi executada no R36S.
+
+### Probe físico EGL/GLES 3.2 — compilado, aguardando execução
+
+Foi criado `platform/r36s/gles_capability_probe.cpp` e workflow `.github/workflows/r36s-egl-capability-probe.yml`.
+- Executável ARM64 carrega dinamicamente `libEGL.so.1`, `libGLESv2.so.2` e `libgbm.so.1` do próprio ArkOS/Mali; não liga contra Mesa no alvo.
+- Tenta abrir `/dev/dri/card0`, criar display GBM e um pbuffer EGL 16×16. Não cria janela, não faz modeset, não usa KMS pageflip e não interrompe EmulationStation.
+- Registra GL_VERSION/RENDERER/VENDOR/GLSL, limites SSBO/UBO/textura/imagem/atributos/render targets e a lista completa de extensões.
+- Binário cross-compilado com Debian Buster e GLIBC compatível com alvo <=2.30; workflow run #4 passou, artefato SHA-256 `5065a2a5d26dd5372b39f63ce93363f41817f4cddff4e7c95e61e7be7c2674d9`.
+
+A execução física no R36S ainda não foi confirmada. O próximo passo é transferir para `/tmp` por Paramiko e executar o pbuffer; nenhuma alteração persistente no ArkOS é necessária.
