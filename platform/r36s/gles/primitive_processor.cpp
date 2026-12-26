@@ -303,7 +303,12 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
         // Xenos consumes only the low 24 bits of a vertex index. Native GLES
         // element fetch consumes all 32 bits, so mask explicitly while
         // preserving the fixed restart sentinel produced by PrimitiveProcessor.
-        std::vector<uint32_t> normalized_indices(draw.host_draw_vertex_count);
+        std::vector<uint32_t> normalized_indices;
+        try {
+          normalized_indices.resize(draw.host_draw_vertex_count);
+        } catch (...) {
+          return false;
+        }
         const auto* source = static_cast<const uint8_t*>(guest_indices);
         for (uint32_t i = 0; i < draw.host_draw_vertex_count; ++i) {
           uint32_t value = 0;
