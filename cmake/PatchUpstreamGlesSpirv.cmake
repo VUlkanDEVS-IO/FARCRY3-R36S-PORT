@@ -82,4 +82,56 @@ if(_vulkan_source_added EQUAL -1)
         "    vulkan/texture_cache.cpp\n    vulkan/spirv_translator_vulkan_features.cpp\n)"
         _graphics_cmake_text "${_graphics_cmake_text}")
     file(WRITE "${_graphics_cmake}" "${_graphics_cmake_text}")
+
+# Add a backend-neutral SDL surface. GLES presenters bind an SDL_Window directly
+# and must not require platform-specific X11/Wayland handles.
+set(_surface_header "${R36S_UPSTREAM_SOURCE_DIR}/sdk/include/rex/ui/surface.h")
+file(READ "${_surface_header}" _surface_text)
+string(FIND "${_surface_text}" "kTypeIndex_SdlWindow" _sdl_type_index)
+if(_sdl_type_index EQUAL -1)
+    string(REPLACE
+        "    kTypeIndex_ViNWindow,\n  };"
+        "    kTypeIndex_ViNWindow,\n    kTypeIndex_SdlWindow,\n  };"
+        _surface_text "${_surface_text}")
+    string(REPLACE
+        "    kTypeFlag_ViNWindow = TypeFlags(1) << kTypeIndex_ViNWindow,\n  };"
+        "    kTypeFlag_ViNWindow = TypeFlags(1) << kTypeIndex_ViNWindow,\n    kTypeFlag_SdlWindow = TypeFlags(1) << kTypeIndex_SdlWindow,\n  };"
+        _surface_text "${_surface_text}")
+    file(WRITE "${_surface_header}" "${_surface_text}")
+endif()
+
+set(_window_sdl_cpp "${R36S_UPSTREAM_SOURCE_DIR}/sdk/src/ui/window_sdl.cpp")
+file(READ "${_window_sdl_cpp}" _window_sdl_text)
+if(NOT _window_sdl_text MATCHES "rex/ui/surface_sdl.h")
+    string(REPLACE
+        "#include <rex/ui/window_sdl.h>\n"
+        "#include <rex/ui/window_sdl.h>\n#include <rex/ui/surface_sdl.h>\n"
+        _window_sdl_text "${_window_sdl_text}")
+endif()
+set(_sdl_surface_creation_anchor [==[
+std::unique_ptr<Surface> WindowSDL::CreateSurfaceImpl(Surface::TypeFlags allowed_types) {
+  if (!sdl_window_) {
+    return nullptr;
+  }
+]==])
+string(FIND "${_window_sdl_text}" "kTypeFlag_SdlWindow" _sdl_surface_creation_added)
+if(_sdl_surface_creation_added EQUAL -1)
+    string(FIND "${_window_sdl_text}" "${_sdl_surface_creation_anchor}" _sdl_surface_creation_anchor_pos)
+    if(_sdl_surface_creation_anchor_pos EQUAL -1)
+        message(FATAL_ERROR "Unexpected upstream WindowSDL::CreateSurfaceImpl; SDL surface cannot be added")
+    endif()
+    string(REPLACE "${_sdl_surface_creation_anchor}"
+        "${_sdl_surface_creation_anchor}\n  if (allowed_types & Surface::kTypeFlag_SdlWindow) {\n    return std::make_unique<SdlWindowSurface>(sdl_window_);\n  }\n"
+        _window_sdl_text "${_window_sdl_text}")
+endif()
+file(WRITE "${_window_sdl_cpp}" "${_window_sdl_text}")
+
+set(_sdl_surface_header "${R36S_UPSTREAM_SOURCE_DIR}/sdk/include/rex/ui/surface_sdl.h")
+if(NOT EXISTS "${_sdl_surface_header}")
+    configure_file(
+        "${CMAKE_CURRENT_LIST_DIR}/../patches/upstream-fc3-nx/surface_sdl.h"
+        "${_sdl_surface_header}"
+        COPYONLY
+    )
+endif()
 endif()
