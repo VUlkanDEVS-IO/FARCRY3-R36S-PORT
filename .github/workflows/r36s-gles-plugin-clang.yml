@@ -36,7 +36,7 @@ jobs:
             libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev \
             libasound2-dev libpulse-dev libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev \
             libxcursor-dev libxfixes-dev libxi-dev libxtst-dev libxss-dev libxkbcommon-dev \
-            libwayland-dev wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libudev-dev
+            libwayland-dev wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libudev-dev \
             libdbus-1-dev libibus-1.0-dev libpipewire-0.3-dev libsamplerate0-dev
 
       - name: Verify portable floating-point parsing with libc++ 18
