@@ -284,7 +284,8 @@ bool GlesVertexFetch::Upload(const Shader::VertexBinding& source, uint32_t min_v
   uint64_t relative_offset = 0;
   size_t upload_size = 0;
   if (!CalculateUploadRange(min_vertex, vertex_count, stride_bytes, max_attribute_end,
-                            fetch_size_bytes, relative_offset, upload_size)) {
+                            fetch_size_bytes, relative_offset, upload_size) ||
+      upload_size > static_cast<size_t>(std::numeric_limits<GLsizeiptr>::max())) {
     diagnostic = "requested vertex range exceeds the guest fetch-constant bounds";
     return false;
   }
@@ -357,7 +358,14 @@ bool GlesVertexFetch::Upload(const Shader::VertexBinding& source, uint32_t min_v
   output.base_vertex = static_cast<GLint>(base_vertex);
   output.guest_vertex_index_bias = min_vertex;
   output.attributes = std::move(attributes);
-  frame_buffers_.push_back(buffer);
+  try {
+    frame_buffers_.push_back(buffer);
+  } catch (...) {
+    glDeleteBuffers(1, &buffer);
+    output = {};
+    diagnostic = "per-frame vertex buffer tracking allocation failed";
+    return false;
+  }
   return true;
 }
 
