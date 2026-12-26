@@ -56,12 +56,21 @@ bool GlesVertexFetch::DescribeAttribute(const Shader::VertexBinding::Attribute& 
   output.integer = fetch.attributes.is_integer;
 
   const bool signed_data = fetch.attributes.is_signed;
+  if (signed_data && fetch.attributes.signed_rf_mode !=
+                         xenos::SignedRepeatingFractionMode::kZeroClampMinusOne) {
+    diagnostic = "Xenos signed repeating-fraction mode is not directly representable by GLES attributes";
+    return false;
+  }
   switch (fetch.attributes.data_format) {
     case xenos::VertexFormat::k_8_8_8_8:
       output.components = 4;
       output.type = signed_data ? GL_BYTE : GL_UNSIGNED_BYTE;
       break;
     case xenos::VertexFormat::k_2_10_10_10:
+      if (output.integer) {
+        diagnostic = "packed 2_10_10_10 integer attributes require explicit unpacking";
+        return false;
+      }
       output.components = 4;
       output.type = signed_data ? GL_INT_2_10_10_10_REV
                                 : GL_UNSIGNED_INT_2_10_10_10_REV;
@@ -87,14 +96,26 @@ bool GlesVertexFetch::DescribeAttribute(const Shader::VertexBinding::Attribute& 
       output.integer = false;
       break;
     case xenos::VertexFormat::k_32:
+      if (!output.integer) {
+        diagnostic = "32-bit integer vertex formats require integer shader inputs";
+        return false;
+      }
       output.components = 1;
       output.type = signed_data ? GL_INT : GL_UNSIGNED_INT;
       break;
     case xenos::VertexFormat::k_32_32:
+      if (!output.integer) {
+        diagnostic = "32-bit integer vertex formats require integer shader inputs";
+        return false;
+      }
       output.components = 2;
       output.type = signed_data ? GL_INT : GL_UNSIGNED_INT;
       break;
     case xenos::VertexFormat::k_32_32_32_32:
+      if (!output.integer) {
+        diagnostic = "32-bit integer vertex formats require integer shader inputs";
+        return false;
+      }
       output.components = 4;
       output.type = signed_data ? GL_INT : GL_UNSIGNED_INT;
       break;
