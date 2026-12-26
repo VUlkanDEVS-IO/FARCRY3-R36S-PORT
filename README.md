@@ -1,60 +1,62 @@
 # FARCRY3-R36S-PORT
 
-Port experimental de **Far Cry 3 (Xbox 360)** para o **R36S / ArkOS**, reaproveitando a recompilação estática PowerPC→C++ do projeto [fc3-nx](https://github.com/barbaruiva25/fc3-nx).
+Port experimental de **Far Cry 3 (Xbox 360)** para **R36S / ArkOS**, usando a recompilação estática PowerPC→C++ do projeto ReXGlue/fc3-nx.
 
-> **Estado atual: bootstrap da adaptação R36S. Ainda não existe build jogável para o R36S.**
->
-> O projeto de origem é um port para Nintendo Switch. Esta árvore mantém essa base como submódulo fixado em um commit conhecido e desenvolve a plataforma Linux ARM64 separadamente.
+> **Estado: engenharia do backend em andamento. Ainda não existe build jogável nem pacote instalável validado no R36S.**
 
-## Arquitetura pretendida
+## Base preservada
 
-1. A cópia legítima do usuário fornece o `default.xex` e os arquivos de dados; nenhum conteúdo do jogo é distribuído aqui.
-2. ReXGlue recompila o código PowerPC do XEX para C++.
-3. O runtime Xbox 360 e o emulador Xenos da base são adaptados para Linux ARM64.
-4. O executável Linux é empacotado para ArkOS e lançado como port pela EmulationStation.
+- Bootstrap original: [`4c5d67c`](https://github.com/VUlkanDEVS-IO/FARCRY3-R36S-PORT/commit/4c5d67cef1794fb8a8d6acec174b175ad2430e7c).
+- Branch ativa de engenharia: `r36s/gles-backend-architecture`.
+- A branch padrão `main` permanece preservada; não é o local de integração do trabalho GLES atual.
+- A branch `feature/arkos-launcher-package` permanece separada e não foi mesclada automaticamente.
+- Auditoria e instruções de retomada: [docs/RESUME-2026-12-26.md](docs/RESUME-2026-12-26.md).
 
-## Hardware-alvo
+## Hardware e evidências reais
 
-- Rockchip RK3326, CPU ARM Cortex-A35 (AArch64)
-- GPU Mali-G31 Bifrost
-- 1 GB de RAM
-- Tela 640×480
+Alvo: RK3326 / Cortex-A35, Mali-G31 Bifrost, 1 GB nominal, tela 640×480, ArkOS.
 
-A disponibilidade real de Vulkan, EGL/Wayland e SDL3 depende da imagem ArkOS e dos drivers instalados no aparelho. O projeto não presume que o driver padrão ofereça Vulkan.
+- Vulkan do sistema: probe físico retornou `VK_ERROR_INCOMPATIBLE_DRIVER`; o loader padrão não encontrou ICD funcional.
+- EGL/GBM: probe físico read-only criou um pbuffer e retornou `EGL_GLES_CONTEXT_OK`.
+- Driver medido: Mali-G31, EGL 1.4, OpenGL ES 3.2, GLSL ES 3.20.
+- A confirmação de EGL/GLES não significa que o renderer Xenos esteja completo ou que o jogo execute.
 
-## Estado de engenharia
+## Backend GLES em desenvolvimento
 
-- [x] Repositório R36S criado.
-- [x] Base fc3-nx vinculada como submódulo, com commit fixado.
-- [x] Toolchain CMake para Linux AArch64/Cortex-A35.
-- [x] Utilitário nativo de diagnóstico de CPU, memória, DRM, SDL3 e Vulkan.
-- [ ] Capturar diagnóstico real do R36S.
-- [ ] Confirmar ABI e bibliotecas disponíveis no ArkOS instalado.
-- [ ] Separar ferramentas de codegen host x86_64 do runtime target ARM64.
-- [ ] Compilar o runtime e o título para Linux ARM64.
-- [ ] Resolver renderer Xenos e apresentar frames no Mali-G31.
-- [ ] Medir memória, desempenho, estabilidade e compatibilidade de controles.
-- [ ] Gerar pacote instalável em `/roms/ports/FARCRY3`.
+A branch de engenharia contém:
 
-## Começar
+- Gestão inicial de contextos EGL/SDL3.
+- Draw bridge sobre o `PrimitiveProcessor` original, sem duplicar o parser PM4.
+- Adaptadores iniciais de memória guest, índices e vertex fetch.
+- Tradução inicial SPIR-V → GLSL ES 3.20 usando SPIRV-Cross fixado.
+- Pipeline de shader Xenos e testes de limites/recursos em desenvolvimento.
+- Workflows de compilação host e ARM64.
 
-O diagnóstico independente pode ser compilado com o toolchain cross AArch64:
+Limitações ainda abertas:
 
-```sh
-cmake -S . -B out/probe-r36s -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/r36s-linux-aarch64.cmake \
-  -DCMAKE_BUILD_TYPE=Release
-cmake --build out/probe-r36s
-```
+- Integração completa com o `CommandProcessor::IssueDraw` do runtime.
+- Equivalência dos recursos de shader Xenos; o R36S medido reportou zero vertex shader storage blocks.
+- Estados de rasterização, texturas e formatos tiled, eDRAM, render targets, resolves e MSAA.
+- Integração final de áudio, input, streaming, memória e boot do título.
 
-O binário resultante fica em `out/probe-r36s/platform/r36s/r36s_probe`. Consulte [docs/DEVICE-PROBE.md](docs/DEVICE-PROBE.md).
+## Regras do projeto
 
-## Base e licenças
+1. Preservar o histórico e as branches existentes; sem reset ou force-push.
+2. Usar o XEX e os dados do jogo fornecidos localmente pelo usuário, mantendo-os fora do Git e dos artefatos públicos.
+3. Separar codegen x86_64 host do runtime Linux AArch64 target.
+4. Não modificar kernel, drivers ou bibliotecas globais do ArkOS para experimentar.
+5. Não declarar boot, gameplay, FPS ou estabilidade física sem logs coletados no R36S.
+6. O destino final é um port do EmulationStation em `/roms/ports/FARCRY3`, não um sistema operacional separado.
 
-- [Origem fc3-nx](docs/UPSTREAM-BASE.md)
-- [Plano de adaptação R36S](docs/R36S-PORTING-PLAN.md)
+## Documentação
+
+- [Plano de porting R36S](docs/R36S-PORTING-PLAN.md)
 - [Arquitetura do backend Xenos → GLES](docs/GLES-BACKEND-ARCHITECTURE.md)
-- Código deste projeto: GPL-3.0; consulte [LICENSE](LICENSE).
-- O submódulo mantém os avisos de licença e terceiros próprios da base original.
+- [Implementação do command processor GLES](docs/GLES-COMMAND-PROCESSOR-IMPLEMENTATION.md)
+- [Portabilidade de shaders](docs/GLES-SHADER-PORTING.md)
+- [Diagnóstico do dispositivo](docs/DEVICE-PROBE.md)
+- [Baseline e retomada atual](docs/RESUME-2026-12-26.md)
 
-Não distribua XEX, ISO, arquivos STFS/FAT, shaders extraídos, código gerado do jogo ou assets proprietários.
+## Licenças e dados
+
+Este repositório mantém o código e os avisos de terceiros. Respeite GPL-3.0 e as licenças dos subprojetos. Não distribua XEX, ISO, STFS/FAT, dados extraídos, assets, shaders extraídos ou código gerado proprietário.
