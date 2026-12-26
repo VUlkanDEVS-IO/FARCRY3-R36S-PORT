@@ -31,7 +31,7 @@ jobs:
               libegl1-mesa-dev libgles2-mesa-dev
             aarch64-linux-gnu-g++ -std=c++17 -O2 -pipe -Wall -Wextra -Werror \
               platform/r36s/gles_capability_probe.cpp \
-              -o r36s_gles_capability_probe -ldl
+              -o r36s_gles_capability_probe -ldl -static-libstdc++ -static-libgcc
             file r36s_gles_capability_probe
             aarch64-linux-gnu-readelf -h r36s_gles_capability_probe | grep -E "Class:|Machine:"
             REQUIRED="$(aarch64-linux-gnu-readelf --version-info r36s_gles_capability_probe | grep -oE "GLIBC_[0-9]+(\\.[0-9]+)+" | sort -Vu | tail -n1 | sed "s/GLIBC_//" || true)"
