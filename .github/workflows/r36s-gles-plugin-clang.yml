@@ -103,3 +103,5 @@ jobs:
           file upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so
           readelf -h upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so | grep -E "Class:|Machine:"
           readelf -d upstream/fc3-nx/sdk/out/linux-arm64/librexgpu-xenos.so | grep -E "NEEDED.*(EGL|GLES|SDL3)"
+
+# SPIRV-Cross is built from the immutable Khronos commit pinned above.
