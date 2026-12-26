@@ -33,6 +33,10 @@ class GlesPrimitiveProcessor final : public PrimitiveProcessor, public IndexBuff
   bool Resolve(const ProcessingResult& draw, GLuint& buffer_out,
                std::uintptr_t& byte_offset_out) override;
 
+  // Must run before Resolve releases converted-index CPU staging.
+  bool GetVertexIndexRange(const ProcessingResult& draw, uint32_t& min_index_out,
+                           uint32_t& max_index_out) const;
+
  protected:
   bool InitializeBuiltinIndexBuffer(size_t size_bytes,
                                     std::function<void(void*)> fill_callback) override;
@@ -54,7 +58,8 @@ class GlesPrimitiveProcessor final : public PrimitiveProcessor, public IndexBuff
   memory::Memory& guest_memory_;
   GLuint guest_dma_index_buffer_ = 0;
   GLuint builtin_index_buffer_ = 0;
-  size_t builtin_index_buffer_size_ = 0;\n  std::vector<uint8_t> builtin_index_staging_;
+  size_t builtin_index_buffer_size_ = 0;
+  std::vector<uint8_t> builtin_index_staging_;
   std::vector<ConvertedIndexBuffer> converted_buffers_;
   bool initialized_ = false;
 };
