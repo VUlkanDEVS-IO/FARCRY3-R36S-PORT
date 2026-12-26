@@ -16,7 +16,7 @@ namespace rex::graphics::gles {
 // [min_vertex, min_vertex + vertex_count) range derived from the processed
 // indices. Only bytes touched by the shader's active attributes are copied.
 struct GlesVertexAttributeLocation {
-  uint32_t guest_register = 0;
+  uint32_t guest_fetch_dword_index = UINT32_MAX;
   GLuint gl_location = 0;
 };
 
@@ -26,8 +26,9 @@ struct GlesVertexAttribute {
   GLenum type = GL_FLOAT;
   GLboolean normalized = GL_FALSE;
   bool integer = false;
-  uint32_t offset_bytes = 0;
-  uint32_t element_size_bytes = 0;
+  uint32_t offset_bytes = 0;  // Offset in the decoded float4 output stream.
+  uint32_t source_offset_bytes = 0;  // Offset in the original Xenos vertex record.
+  uint32_t element_size_bytes = 0;  // Bytes read from the original Xenos record.
 };
 
 struct GlesVertexBinding {
@@ -72,6 +73,7 @@ class GlesVertexFetch final {
  private:
   static bool DescribeAttribute(const Shader::VertexBinding::Attribute& source,
                                 std::span<const GlesVertexAttributeLocation> locations,
+                                uint32_t output_attribute_index,
                                 GlesVertexAttribute& output, std::string& diagnostic);
   static bool TransformEndian(uint8_t* data, size_t size, xenos::Endian endian);
   static bool CalculateUploadRange(uint32_t min_vertex, uint32_t vertex_count,
