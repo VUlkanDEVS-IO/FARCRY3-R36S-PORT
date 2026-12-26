@@ -167,3 +167,19 @@ Como EGL/GLES e o userspace Mali-G31 estão presentes, e existe registro anterio
 - Corrigido `platform/r36s/gles/CMakeLists.txt` para `cxx_std_20` no commit `d7acbb470cf02b6341330891c015cd3dcb5e64f5`. A validação CI deste commit ainda precisa ser confirmada.
 
 Backlog atualizado: o probe Vulkan read-only está concluído e bloqueou a rota do loader padrão. Permanecem pendentes WSI/swapchain Vulkan (somente se ICD privado for retomado), execução física controlada do SDL3 GLES se necessária, e principalmente completar a integração de produção do renderer GLES: `IssueDraw`, index/vertex fetch, shader translator, estado, texturas/eDRAM e recursos.
+
+### Continuação aprovada — correções da ponte GLES
+
+Após a autorização para continuar, a análise do workflow mostrou que o erro `std::byteswap` não era resolvido apenas com `-std=c++23`: o runner Ubuntu 24.04 usa libstdc++ do GCC 13, que não disponibilizava essa API C++23. A correção foi fixar GCC 14 explicitamente no workflow `r36s-gles-draw-bridge.yml` (`g++-14` e `CMAKE_CXX_COMPILER=g++-14`). O build passou no run #10, commit `8485172cb18a853d5df7d83fff21ee2d0662d234`.
+
+A ponte `DrawBridge::IssueDraw` foi reforçada no commit `b58abb4bb2a4a1fac0e557f5d3329a2cdea219e8`:
+- rejeita explicitamente draws tessellated enquanto não houver tradução de tessellation Xenos;
+- verifica o erro GL preexistente para não atribuí-lo ao draw atual;
+- valida topologia, contagem e formato de índices;
+- ativa/desativa `GL_PRIMITIVE_RESTART_FIXED_INDEX` conforme `host_primitive_reset_enabled`, preservando o estado anterior;
+- preserva/restaura o binding de `GL_ELEMENT_ARRAY_BUFFER`;
+- mantém o `PrimitiveProcessor` upstream como autoridade para conversão de primitivas e índices.
+
+O contrato de `IndexBufferProvider::Resolve` foi documentado em `abbca5f67d26704c8e6febe3153c97acff168973`: `kGuestDMA` usa shared memory + `guest_index_base`; `kHostConverted` resolve o handle convertido; `kHostBuiltinForAuto/DMA` resolve o buffer built-in + offset. O provider real e o shared-memory GLES ainda não foram implementados; portanto a ponte compilada ainda não é um backend executável integrado.
+
+**Validação atual:** workflow `R36S GLES draw bridge compile` run #11 passou integralmente no commit `b58abb4bb2a4a1fac0e557f5d3329a2cdea219e8`, incluindo checkout do submódulo, instalação de dependências, configuração CMake e compilação do target contra os headers upstream reais. O run #12, que só acrescenta documentação de contrato, estava em execução na última consulta. Isto comprova compilação host do target, não execução GPU física.
