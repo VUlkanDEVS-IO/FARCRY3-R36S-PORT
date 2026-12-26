@@ -97,6 +97,7 @@ bool GlesShaderTranslator::Translate(std::span<const uint32_t> spirv,
 
     // GLES has combined sampler objects, unlike the separate image/sampler
     // resources emitted by the upstream Vulkan-oriented translator.
+    compiler.build_dummy_sampler_for_combined_images();
     compiler.build_combined_image_samplers();
     const auto resources = compiler.get_shader_resources();
 
