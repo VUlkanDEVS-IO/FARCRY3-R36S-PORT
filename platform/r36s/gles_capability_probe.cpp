@@ -273,11 +273,30 @@ int main() {
   GLint extension_count = 0;
   gl.get_integer(GL_NUM_EXTENSIONS, &extension_count);
   std::printf("GL_EXTENSION_COUNT=%d\n", extension_count);
+  bool has_pixel_local_storage = false;
+  bool has_arm_framebuffer_fetch = false;
   for (GLint i = 0; i < extension_count; ++i) {
     const GLubyte* extension = gl.get_string_i(GL_EXTENSIONS, static_cast<GLuint>(i));
     if (extension) {
-      std::printf("GL_EXTENSION=%s\n", reinterpret_cast<const char*>(extension));
+      const char* name = reinterpret_cast<const char*>(extension);
+      std::printf("GL_EXTENSION=%s\n", name);
+      has_pixel_local_storage |=
+          std::strcmp(name, "GL_EXT_shader_pixel_local_storage") == 0;
+      has_arm_framebuffer_fetch |=
+          std::strcmp(name, "GL_ARM_shader_framebuffer_fetch") == 0;
     }
+  }
+  if (has_pixel_local_storage) {
+    PrintGlInt(gl, "GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_FAST_SIZE_EXT",
+               GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_FAST_SIZE_EXT);
+    PrintGlInt(gl, "GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_SIZE_EXT",
+               GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_SIZE_EXT);
+  }
+  if (has_arm_framebuffer_fetch) {
+    GLboolean mrt = GL_FALSE;
+    gl.get_boolean(GL_FRAGMENT_SHADER_FRAMEBUFFER_FETCH_MRT_ARM, &mrt);
+    std::printf("GL_FRAGMENT_SHADER_FRAMEBUFFER_FETCH_MRT_ARM=%u\n",
+                static_cast<unsigned>(mrt));
   }
 
   const GLenum gl_error = gl.get_error();
