@@ -188,6 +188,9 @@ bool GlesPrimitiveProcessor::Resolve(const ProcessingResult& draw, GLuint& buffe
                                  converted.gl_buffer)) {
           return false;
         }
+        // The GL buffer now owns the draw data. Release the CPU staging copy
+        // immediately; the GPU allocation remains valid until EndFrame.
+        std::vector<uint8_t>().swap(converted.staging);
       }
       buffer_out = converted.gl_buffer;
       byte_offset_out = 0;
