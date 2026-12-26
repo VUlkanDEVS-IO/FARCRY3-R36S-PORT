@@ -53,6 +53,10 @@ SpirvShaderTranslator::Features::Features(const ui::vulkan::VulkanDevice* const 
 string(FIND "${_translator_text}" "SpirvShaderTranslator::Features::Features(const ui::vulkan::VulkanDevice* const vulkan_device)" _constructor_pos)
 if(NOT _constructor_pos EQUAL -1)
     string(REPLACE "${_vulkan_constructor}" "" _translator_text "${_translator_text}")
+    string(FIND "${_translator_text}" "SpirvShaderTranslator::Features::Features(const ui::vulkan::VulkanDevice* const vulkan_device)" _constructor_still_present)
+    if(NOT _constructor_still_present EQUAL -1)
+        message(FATAL_ERROR "Could not isolate Vulkan Features constructor from the Xenos SPIR-V translator core")
+    endif()
     file(WRITE "${_translator_cpp}" "${_translator_text}")
 endif()
 
