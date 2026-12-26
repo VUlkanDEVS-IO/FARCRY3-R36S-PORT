@@ -32,17 +32,26 @@ GlesVertexFetch::~GlesVertexFetch() {
   Shutdown();
 }
 
-bool GlesVertexFetch::DescribeAttribute(const Shader::VertexBinding::Attribute& source,
-                                        GlesVertexAttribute& output,
-                                        std::string& diagnostic) {
+bool GlesVertexFetch::DescribeAttribute(
+    const Shader::VertexBinding::Attribute& source,
+    std::span<const GlesVertexAttributeLocation> locations,
+    GlesVertexAttribute& output, std::string& diagnostic) {
   const auto& fetch = source.fetch_instr;
   if (fetch.attributes.offset < 0 || fetch.attributes.exp_adjust != 0) {
     diagnostic = "negative vertex attribute offset or exponent adjustment is unsupported";
     return false;
   }
   if (fetch.result.storage_target != InstructionStorageTarget::kRegister ||
-      fetch.result.storage_index >= 16) {
-    diagnostic = "vertex attribute destination is not a GLES vertex input location";
+      fetch.result.storage_index >= 64) {
+    diagnostic = "vertex fetch result is not a valid Xenos temporary register";
+    return false;
+  }
+  const auto location = std::find_if(locations.begin(), locations.end(),
+                                     [&fetch](const auto& item) {
+                                       return item.guest_register == fetch.result.storage_index;
+                                     });
+  if (location == locations.end() || location->gl_location >= 16) {
+    diagnostic = "no valid GLES input location was assigned to this Xenos fetch result";
     return false;
   }
   if (fetch.attributes.data_format == xenos::VertexFormat::kUndefined) {
@@ -50,7 +59,7 @@ bool GlesVertexFetch::DescribeAttribute(const Shader::VertexBinding::Attribute& 
     return false;
   }
 
-  output.location = fetch.result.storage_index;
+  output.location = location->gl_location;
   output.offset_bytes = static_cast<uint32_t>(fetch.attributes.offset);
   output.normalized = fetch.attributes.is_integer ? GL_FALSE : GL_TRUE;
   output.integer = fetch.attributes.is_integer;
@@ -239,8 +248,10 @@ bool GlesVertexFetch::CalculateUploadRange(uint32_t min_vertex, uint32_t vertex_
   return size_out != 0;
 }
 
-bool GlesVertexFetch::Upload(const Shader::VertexBinding& source, uint32_t min_vertex,
-                             uint32_t vertex_count, GlesVertexBinding& output,
+bool GlesVertexFetch::Upload(
+    const Shader::VertexBinding& source,
+    std::span<const GlesVertexAttributeLocation> locations,
+    uint32_t min_vertex, uint32_t vertex_count, GlesVertexBinding& output,
                              std::string& diagnostic) {
   output = {};
   diagnostic.clear();
@@ -262,7 +273,7 @@ bool GlesVertexFetch::Upload(const Shader::VertexBinding& source, uint32_t min_v
   attributes.reserve(source.attributes.size());
   for (const auto& attribute : source.attributes) {
     GlesVertexAttribute layout;
-    if (!DescribeAttribute(attribute, layout, diagnostic)) {
+    if (!DescribeAttribute(attribute, locations, layout, diagnostic)) {
       return false;
     }
     if (layout.offset_bytes > UINT32_MAX - layout.element_size_bytes) {
