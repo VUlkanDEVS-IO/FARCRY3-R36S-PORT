@@ -147,6 +147,7 @@ The physical Mali-G31 probe reports GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS = 0; the
 
 The first CPU-staged implementation is GlesVertexFetch:
 - consumes upstream Shader::VertexBinding metadata and the matching RegisterFile vertex fetch constant;
+- requires an explicit Xenos-result-register -> GLES vertex-input-location map from the shader rewrite/reflection stage; it never assumes that a guest temporary register number is itself a GL attribute location;
 - validates that the constant is a vertex fetch and checks the exact byte span against both the fetch-constant size and the 512 MiB guest physical shared-memory limit;
 - copies only the caller-selected [min_vertex, min_vertex + vertex_count) span, bounded by the maximum byte extent of active attributes;
 - applies the Xenos fetch endian transform to the staged dwords;
