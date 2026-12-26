@@ -84,12 +84,20 @@ bool GlesVertexFetch::DescribeAttribute(const Shader::VertexBinding::Attribute& 
       output.type = signed_data ? GL_SHORT : GL_UNSIGNED_SHORT;
       break;
     case xenos::VertexFormat::k_16_16_FLOAT:
+      if (output.integer) {
+        diagnostic = "floating-point Xenos format cannot feed an integer GLES attribute";
+        return false;
+      }
       output.components = 2;
       output.type = GL_HALF_FLOAT;
       output.normalized = GL_FALSE;
       output.integer = false;
       break;
     case xenos::VertexFormat::k_16_16_16_16_FLOAT:
+      if (output.integer) {
+        diagnostic = "floating-point Xenos format cannot feed an integer GLES attribute";
+        return false;
+      }
       output.components = 4;
       output.type = GL_HALF_FLOAT;
       output.normalized = GL_FALSE;
@@ -120,24 +128,40 @@ bool GlesVertexFetch::DescribeAttribute(const Shader::VertexBinding::Attribute& 
       output.type = signed_data ? GL_INT : GL_UNSIGNED_INT;
       break;
     case xenos::VertexFormat::k_32_FLOAT:
+      if (output.integer) {
+        diagnostic = "floating-point Xenos format cannot feed an integer GLES attribute";
+        return false;
+      }
       output.components = 1;
       output.type = GL_FLOAT;
       output.normalized = GL_FALSE;
       output.integer = false;
       break;
     case xenos::VertexFormat::k_32_32_FLOAT:
+      if (output.integer) {
+        diagnostic = "floating-point Xenos format cannot feed an integer GLES attribute";
+        return false;
+      }
       output.components = 2;
       output.type = GL_FLOAT;
       output.normalized = GL_FALSE;
       output.integer = false;
       break;
     case xenos::VertexFormat::k_32_32_32_FLOAT:
+      if (output.integer) {
+        diagnostic = "floating-point Xenos format cannot feed an integer GLES attribute";
+        return false;
+      }
       output.components = 3;
       output.type = GL_FLOAT;
       output.normalized = GL_FALSE;
       output.integer = false;
       break;
     case xenos::VertexFormat::k_32_32_32_32_FLOAT:
+      if (output.integer) {
+        diagnostic = "floating-point Xenos format cannot feed an integer GLES attribute";
+        return false;
+      }
       output.components = 4;
       output.type = GL_FLOAT;
       output.normalized = GL_FALSE;
