@@ -195,3 +195,8 @@ A rotina é somente de teste e não é incluída nos builds normais. O workflow 
 A fixture de microcódigo agora contém `vfetch_full` seguido de `vfetch_mini`. O teste do parser exige que ambos sejam agrupados no mesmo fetch constant, mantendo índices de instrução distintos, offset de mini-fetch e operandos herdados do full-fetch. O tradutor emite um input float4 por resultado ativo, e o `GlesVertexFetch` resolve os dois offsets na mesma stream CPU-decodificada.
 
 O decodificador também aplica `exp_adjust` via escala binária `2^n`, como o tradutor SPIR-V original. O teste de regressão cobre `exp_adjust=+1`; offsets negativos, arredondamento de índice e formatos não suportados continuam sendo rejeitados explicitamente.
+
+
+### Verificação do SPIR-V produzido por full/mini
+
+O fixture test agora também executa `SpirvShaderTranslator::TranslateAnalyzedShader` com `gles_vertex_fetch_attributes` habilitado. Ele percorre o módulo SPIR-V resultante e verifica que existem exatamente dois `OpVariable` de entrada com `Location 0` e `Location 1`. Isso fecha a verificação estática da cadeia microcódigo Xenos → metadados de fetch → entradas reais do shader GLES; não equivale ainda a um draw real nem a um framebuffer readback no Mali-G31.
