@@ -3,6 +3,7 @@
 # processor owns GL context, vertex/shader state and index-buffer residency.
 add_library(r36s_xenos_gles_draw OBJECT
     draw_bridge.cpp
+    primitive_processor.cpp
 )
 # Upstream SDK headers use std::endian (C++20) and std::byteswap (C++23). GCC 14 supplies the required C++23 library API.
 target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
