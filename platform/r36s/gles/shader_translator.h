@@ -29,8 +29,14 @@ struct GlesShaderLimits {
   uint32_t storage_buffer_bindings = 0;
   uint32_t vertex_storage_buffer_bindings = 0;
   uint32_t fragment_storage_buffer_bindings = 0;
+  // Aggregate limits are retained for total-program validation. Per-stage
+  // limits govern binding assignment for each translated module.
   uint32_t texture_units = 0;
+  uint32_t vertex_texture_units = 0;
+  uint32_t fragment_texture_units = 0;
   uint32_t image_units = 0;
+  uint32_t vertex_image_units = 0;
+  uint32_t fragment_image_units = 0;
   std::vector<std::string> supported_extensions;
   bool fixup_clipspace = true;
   bool flip_vert_y = false;
