@@ -5,10 +5,14 @@ on:
     branches: ["r36s/gles-backend-architecture"]
     paths:
       - "upstream/fc3-nx"
+      - "platform/r36s/gles/fixtures/**"
+      - "platform/r36s/gles/tests/**"
       - ".github/workflows/r36s-gles-plugin-clang.yml"
   pull_request:
     paths:
       - "upstream/fc3-nx"
+      - "platform/r36s/gles/fixtures/**"
+      - "platform/r36s/gles/tests/**"
       - ".github/workflows/r36s-gles-plugin-clang.yml"
   workflow_dispatch:
 
