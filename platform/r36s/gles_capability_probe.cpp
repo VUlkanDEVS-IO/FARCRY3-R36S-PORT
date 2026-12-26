@@ -8,6 +8,17 @@
 
 #include <cerrno>
 #include <cstdio>
+#include <cstring>
+
+#ifndef GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_FAST_SIZE_EXT
+#define GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_FAST_SIZE_EXT 0x8F63
+#endif
+#ifndef GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_SIZE_EXT
+#define GL_MAX_SHADER_PIXEL_LOCAL_STORAGE_SIZE_EXT 0x8F67
+#endif
+#ifndef GL_FRAGMENT_SHADER_FRAMEBUFFER_FETCH_MRT_ARM
+#define GL_FRAGMENT_SHADER_FRAMEBUFFER_FETCH_MRT_ARM 0x8F66
+#endif
 
 #ifndef EGL_OPENGL_ES3_BIT
 #define EGL_OPENGL_ES3_BIT 0x00000040
@@ -45,6 +56,7 @@ struct GlesApi {
   decltype(&glGetString) get_string = nullptr;
   decltype(&glGetStringi) get_string_i = nullptr;
   decltype(&glGetIntegerv) get_integer = nullptr;
+  decltype(&glGetBooleanv) get_boolean = nullptr;
   decltype(&glGetInteger64v) get_integer_64 = nullptr;
   decltype(&glGetError) get_error = nullptr;
 };
@@ -99,6 +111,7 @@ int main() {
   gl.get_string = LoadSymbol<decltype(gl.get_string)>(gles_library, "glGetString");
   gl.get_string_i = LoadSymbol<decltype(gl.get_string_i)>(gles_library, "glGetStringi");
   gl.get_integer = LoadSymbol<decltype(gl.get_integer)>(gles_library, "glGetIntegerv");
+  gl.get_boolean = LoadSymbol<decltype(gl.get_boolean)>(gles_library, "glGetBooleanv");
   gl.get_integer_64 = LoadSymbol<decltype(gl.get_integer_64)>(gles_library, "glGetInteger64v");
   gl.get_error = LoadSymbol<decltype(gl.get_error)>(gles_library, "glGetError");
 
@@ -106,7 +119,7 @@ int main() {
       !egl.bind_api || !egl.choose_config || !egl.create_pbuffer_surface ||
       !egl.create_context || !egl.make_current || !egl.destroy_context ||
       !egl.destroy_surface || !egl.terminate || !gl.get_string || !gl.get_string_i ||
-      !gl.get_integer || !gl.get_integer_64 || !gl.get_error) {
+      !gl.get_integer || !gl.get_boolean || !gl.get_integer_64 || !gl.get_error) {
     std::puts("RESULT=EGL_GLES_REQUIRED_SYMBOL_MISSING");
     return 3;
   }
