@@ -50,6 +50,7 @@ add_library(r36s_xenos_gles_draw OBJECT
     vertex_fetch.cpp
     edram_capabilities.cpp
     xenos_shader_pipeline.cpp
+    xenos_shader_runtime.cpp
 )
 target_compile_features(r36s_xenos_gles_draw PRIVATE cxx_std_23)
 target_include_directories(r36s_xenos_gles_draw PRIVATE
